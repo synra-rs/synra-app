@@ -38,6 +38,7 @@ import type { PluginMenuAction } from '../../features/plugins/menu'
 import { Button as AButton } from 'ant-design-vue'
 import { computed } from 'vue'
 import ErrorNotice from '../../components/ErrorNotice.vue'
+import { canOpenPlugin } from '../../features/plugins/availability'
 import { messages } from '../../messages'
 import PluginActionMenu from './plugin-action-menu.vue'
 import PluginEnableSwitch from './plugin-enable-switch.vue'
@@ -46,7 +47,7 @@ const props = defineProps<{ plugin: PluginSnapshot, library: PluginLibrary, atte
 defineEmits<{ details: [tab?: 'permissions'], action: [action: PluginMenuAction] }>()
 const busy = computed(() => props.library.operations.busy.has(props.plugin.pluginId))
 const awaitingConsent = computed(() => props.plugin.state === 'awaiting_consent')
-const canOpen = computed(() => props.plugin.hasUi && props.plugin.enabled && !awaitingConsent.value && props.plugin.state !== 'unreadable')
+const canOpen = computed(() => canOpenPlugin(props.plugin))
 const showPrimaryAction = computed(() => awaitingConsent.value || props.plugin.state === 'faulted' || canOpen.value)
 const summary = computed(() => props.plugin.stateReason || (props.plugin.health && props.plugin.health.health !== 'good'
   ? messages.plugins.healthLabel(props.plugin.health.health)

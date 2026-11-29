@@ -155,9 +155,8 @@ fn a_directory_copied_into_this_shells_data_dir_becomes_a_card() {
     assert!(found[0].problem.is_none(), "{found:?}");
     let cards = plugins_list(&state).expect("the list");
     let card = cards.first().expect("the discovered plugin");
-    // A discovered directory is written disabled and untrusted, and `disabled` is the first word: the user has not
-    // switched it on, so the fact that consent has also not been answered is not the card's headline.
-    assert_eq!(card.state, "disabled");
+    // Review is the first available action even when the plugin was installed disabled.
+    assert_eq!(card.state, "awaiting_consent");
     assert!(
         !card.enabled && card.granted.is_empty(),
         "a copied directory is not an approval"

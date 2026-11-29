@@ -2,7 +2,7 @@
   <section class="stack gap-4 min-w-0" :aria-label="messages.plugins.catalog.title">
     <div class="stack gap-2 sm:flex-row sm:items-center">
       <div class="row flex-1 gap-2 min-w-0">
-        <AInput v-model:value="text" class="flex-1 min-w-0" :aria-label="messages.plugins.catalog.placeholder" :placeholder="messages.plugins.catalog.placeholder" allow-clear @press-enter="submit">
+        <AInput ref="searchField" v-model:value="text" class="flex-1 min-w-0" :aria-label="messages.plugins.catalog.placeholder" :placeholder="messages.plugins.catalog.placeholder" allow-clear @press-enter="submit">
           <template #prefix>
             <span class="i-carbon-search text-ink-dim" aria-hidden="true" />
           </template>
@@ -77,6 +77,10 @@ const route = useRoute()
 const router = useRouter()
 const store = usePluginsStore()
 const settings = useSettingsStore()
+const searchField = ref<{ focus: () => void }>()
+defineExpose({
+  focusSearch: () => searchField.value?.focus()
+})
 const registry = computed(() => settings.value('plugins.registry'))
 const { text, sort, results, searched, error, state, hasMore, searching, loadingMore, busy, search, loadMore, retry } = useCatalog(kernel, () => JSON.stringify(registry.value))
 const registryMissing = computed(() => {

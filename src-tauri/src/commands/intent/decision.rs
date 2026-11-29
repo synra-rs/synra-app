@@ -2,6 +2,8 @@ use super::{
     AppState, IntentDecisionDto, IntentId, IpcError, announce, as_ipc, checkpoint, orchestrate,
     plugins,
 };
+use synra_core::intent::{CandidateChoice, IntentState};
+use synra_protocol::{ErrorCode, ids::PluginId};
 
 /// Applies the user's answer, and runs what they chose.
 ///
@@ -34,6 +36,10 @@ pub fn intent_decide(
     let local = state.identity.lock().device_id;
     let id = intent_id.to_string();
     let outbound = match decision {
+        IntentDecisionDto::ChoosePlugin { plugin_id, action } => {
+            choose_plugin(state, intent_id, plugin_id, action.as_deref())?;
+            None
+        }
         IntentDecisionDto::Accept { device_id } => {
             orchestrate::decide(
                 plugins,
@@ -106,6 +112,39 @@ pub fn intent_decide(
             Err(error) => return Err(error),
         }
     }
+    Ok(())
+}
+
+fn choose_plugin(
+    state: &AppState,
+    id: IntentId,
+    plugin: &PluginId,
+    action: Option<&str>,
+) -> Result<(), IpcError> {
+    let mut board = state.board.lock();
+    let choice = board.get(id).and_then(|intent| {
+        let IntentState::Choosing { candidates } = &intent.state else {
+            return None;
+        };
+        let mut matches = candidates.iter().filter(|candidate| {
+            &candidate.plugin_id == plugin
+                && action.is_none_or(|action| candidate.planned.action == action)
+        });
+        let candidate = matches.next()?;
+        matches
+            .next()
+            .is_none()
+            .then(|| CandidateChoice::new(plugin.clone(), candidate.planned.action.clone()))
+    });
+    let choice = choice.ok_or_else(|| {
+        IpcError::unknown(ErrorCode::InvalidArgument).with_params(serde_json::json!({
+            "reason": "this task is no longer offering that plugin for selection"
+        }))
+    })?;
+    board.choose(id, &choice).map_err(|error| {
+        IpcError::unknown(ErrorCode::InvalidArgument)
+            .with_params(serde_json::json!({"reason": error.to_string()}))
+    })?;
     Ok(())
 }
 

@@ -22,13 +22,13 @@ export function usePluginLibrary(onRemoved?: (id: string) => void) {
 
   async function load(afterChange = false): Promise<void> {
     loading.value = true
-    error.value = undefined
     try {
       const answer = await store.read(kernel, afterChange)
       if (!alive)
         return
-      if (!answer.ok)
-        error.value = failureOf(answer.error)
+      error.value = answer.ok
+        ? undefined
+        : failureOf(answer.error)
     }
     finally {
       loading.value = false

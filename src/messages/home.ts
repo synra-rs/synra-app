@@ -1,7 +1,30 @@
 export const home = {
   title: 'Home',
   empty: 'Tasks, transfers and received files will appear here.',
-  findDevices: 'Find devices',
+  workspace: {
+    favorites: 'Favorite plugins',
+    unfavorite: (name: string) => `Remove ${name} from favorites`,
+    pair: {
+      title: 'Connect another device',
+      help: 'Open Synra on both devices, connect them to the same network, then pair them.',
+      action: 'Find devices'
+    },
+    install: {
+      title: 'Install a plugin to get started',
+      help: 'Choose a package from this device or browse a configured plugin source.',
+      action: 'Go to plugins'
+    },
+    offline: {
+      title: 'Paired devices are offline',
+      help: 'Check that Synra is running on the other device and both devices are on the same network.',
+      action: 'View devices'
+    },
+    finish: {
+      title: 'Finish setting up a plugin',
+      help: 'Check permissions and enable the plugins you want to use.',
+      action: 'Manage plugins'
+    }
+  },
 
   inFlight: {
     title: 'In flight',
@@ -29,7 +52,11 @@ export const home = {
     attention: 'Needs attention',
     ongoing: 'Tasks in progress',
     accept: 'Accept',
+    choosePlugin: 'Choose a plugin',
+    selectPlugin: 'Select plugin',
+    thisDevice: 'This device',
     decline: 'Decline',
+    submitting: 'Submitting…',
     offline: 'offline',
     /** The board's camelCase states, as words rather than as the engine spells them. */
     states: {

@@ -35,6 +35,7 @@ export const useDevicesStore = defineStore('devices', () => {
   let identityRevision = 0
   let identityRead = 0
   const cards = ref<readonly DeviceCard[]>([])
+  const hasSnapshot = ref(false)
   /**
    * The scan in progress, or nothing.
    *
@@ -65,6 +66,7 @@ export const useDevicesStore = defineStore('devices', () => {
     cards.value = snapshot.devices
     scan.value = snapshot.scanning
     identity.value = snapshot.identity
+    hasSnapshot.value = true
   }
 
   function read(client: Pick<KernelClient, 'call'>, afterChange = false): Promise<CallResult<DevicesSnapshot>> {
@@ -163,6 +165,7 @@ export const useDevicesStore = defineStore('devices', () => {
 
   return {
     cards,
+    hasSnapshot,
     scanning,
     scan,
     identity,

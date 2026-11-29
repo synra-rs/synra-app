@@ -265,12 +265,17 @@ export const plugins = {
     offline: 'Offline',
     needed: 'Needs plugin files',
     current: 'Already has this version',
+    targetFailed: 'Sync failed',
+    targetDone: 'Sync complete',
     noDevices: 'No paired device is available.',
     noneOnline: 'The devices that need files are offline. Reconnect them and refresh the plan.',
     failureDetails: 'Failure details',
     close: 'Close',
     refresh: 'Refresh plan',
-    start: 'Start sync'
+    start: 'Start sync',
+    sendTo: (count: number) => count === 1
+      ? 'Sync to 1 device'
+      : `Sync to ${count} devices`
   },
   syncing: 'Syncing…',
   /** Nothing to send: every paired device already reported this version. */

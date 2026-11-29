@@ -44,6 +44,46 @@ describe('home page intent decisions and details', () => {
     })
     wrapper.unmount()
   })
+  it('confirms the existing target and hides acceptance for a running task', async () => {
+    const candidate = {
+      pluginId: '@synra/notes',
+      title: 'Notes',
+      deviceId: '11111111-1111-4111-8111-111111111111',
+      online: true
+    }
+    const confirming = {
+      intentId: 'confirming-task',
+      state: 'confirming',
+      candidates: [candidate],
+      startedAtMs: 1
+    }
+    const dispatching = { ...confirming, intentId: 'running-task', state: 'dispatching' }
+    answer({
+      intent_list: [confirming, dispatching],
+      intent_decide: null
+    })
+    const wrapper = mount(HomePage, {
+      global: {
+        plugins: [
+          router()
+        ]
+      }
+    })
+    try {
+      await flushPromises()
+      const actions = wrapper.findAll('button').filter(button => button.text() === messages.home.received.accept)
+      expect(actions).toHaveLength(1)
+      await actions[0]!.trigger('click')
+      await flushPromises()
+      expect(mocks.call).toHaveBeenCalledWith('intent_decide', {
+        intentId: confirming.intentId,
+        decision: { decision: 'acceptDefault' }
+      })
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
   it('lets the user decline an intent while it is still matching', async () => {
     const intent = {
       intentId: '01HQ00000000000000000INTNT2',

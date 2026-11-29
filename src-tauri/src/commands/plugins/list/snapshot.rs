@@ -170,13 +170,11 @@ pub(crate) fn life_state(
     manifest_readable: bool,
     load_refused: bool,
 ) -> &'static str {
+    if !row.trusted {
+        return "awaiting_consent";
+    }
     if !row.enabled {
         return "disabled";
-    }
-    if !row.trusted {
-        // Enabled but not trusted is the state that most needs a name of its own: the plugin is switched on, the user
-        // believes it is running, and it is not — because nobody answered the consent prompt.
-        return "awaiting_consent";
     }
     if !manifest_readable {
         return "unreadable";

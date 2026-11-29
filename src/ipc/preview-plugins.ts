@@ -79,11 +79,9 @@ export class PreviewPlugins {
           enabled,
           granted,
           denied: (plugin.requested ?? []).filter(capability => !granted.includes(capability)),
-          state: enabled
-            ? this.#approved.has(id)
-              ? 'active'
-              : 'awaiting_consent'
-            : 'disabled'
+          state: this.#approved.has(id)
+            ? enabled ? 'active' : 'disabled'
+            : 'awaiting_consent'
         })
         this.#plugins = this.#plugins.map(item => item.pluginId === id
           ? next
@@ -143,7 +141,7 @@ export class PreviewPlugins {
             ? 'Reader'
             : 'Local plugin',
           enabled: false,
-          state: 'disabled',
+          state: 'awaiting_consent',
           granted: [],
           denied: [],
           requested: ['fs:read'],

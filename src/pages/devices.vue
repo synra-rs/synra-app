@@ -8,7 +8,7 @@
   -->
   <section class="pb-4 max-w-4xl min-w-0" data-page-width="narrow-workspace">
     <div class="stack gap-4 sm:gap-6">
-      <PageHeader :title="messages.devices.title">
+      <PageHeader ref="pageHeader" :title="messages.devices.title" tabindex="-1">
         <AButton v-if="scanState" size="small" class="touch-row-action" :loading="cancellingScan" :disabled="cancellingScan" @click="cancelScan">
           {{ messages.devices.cancelScan }}
         </AButton>
@@ -23,7 +23,7 @@
           {{ messages.devices.knownOnly }}
         </p>
         <div>
-          <AButton :loading="refreshing" :disabled="refreshing" @click="refresh">
+          <AButton :loading="refreshing" :disabled="refreshing" @click="refresh()">
             {{ messages.devices.refresh }}
           </AButton>
         </div>
@@ -31,6 +31,14 @@
       <p v-if="notice" class="text-base m-0" role="status">
         {{ notice }}
       </p>
+      <div v-if="missingTarget" class="stack gap-2 items-start" data-testid="missing-device">
+        <p class="text-base m-0" role="status">
+          {{ messages.devices.missingTarget }}
+        </p>
+        <AButton class="touch-row-action" @click="dismissMissingTarget">
+          {{ messages.devices.showDevices }}
+        </AButton>
+      </div>
 
       <div v-if="scanning || scanReport || scanError" class="stack gap-2" aria-live="polite">
         <div v-if="scanError" class="stack gap-2">
@@ -46,7 +54,7 @@
         </div>
         <p v-else class="text-base text-ink-dim m-0 row flex-wrap gap-2">
           <span v-if="scanning" class="i-carbon-circle-dash animate-spin" aria-hidden="true" />
-          <span>{{ scanSummary }}</span>
+          <span>{{ scanReport === 'finished' && !scanning && !nearby.length ? messages.devices.scanEmpty : scanSummary }}</span>
           <span v-if="scanState">{{ messages.devices.scanProgress }} {{ scanState.found }}</span>
         </p>
         <DetailsButton v-if="scanState" :title="messages.devices.scanDetails">
@@ -62,18 +70,18 @@
             </dd>
           </dl>
         </DetailsButton>
+        <RouterLink v-if="!scanning && (scanError || (scanReport === 'finished' && !nearby.length))" class="self-start" :to="{ path: '/settings', query: { category: 'diagnostics' } }">
+          {{ messages.devices.diagnostics }}
+        </RouterLink>
       </div>
 
       <p v-if="refreshing && !ready && !devices.cards.length" class="text-base text-ink-dim m-0" role="status">
         {{ messages.devices.loading }}
       </p>
-      <AEmpty v-else-if="ready && !snapshotError && !devices.cards.length && !scanning" :description="scanReport === 'finished' ? messages.devices.scanEmpty : messages.devices.empty">
+      <AEmpty v-else-if="ready && !snapshotError && !devices.cards.length && !scanning && !scanReport && !scanError" :description="messages.devices.empty">
         <template #image>
           <span class="i-carbon-devices text-xl text-ink-dim" aria-hidden="true" />
         </template>
-        <AButton @click="scan">
-          {{ messages.devices.emptyAction }}
-        </AButton>
       </AEmpty>
 
       <section v-if="devices.paired.length" :aria-label="messages.devices.paired" class="stack gap-0 min-w-0">
@@ -89,14 +97,9 @@
         <DeviceRow v-for="card in nearby" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" @pair="startPair" />
       </section>
       <section v-if="previouslySeen.length" :aria-label="messages.devices.previouslySeen" class="stack gap-0 min-w-0">
-        <div class="row-between flex-wrap gap-2">
-          <h2 class="text-base font-medium m-0">
-            {{ messages.devices.previouslySeen }}
-          </h2>
-          <AButton type="text" size="small" class="touch-row-action" :disabled="scanning" @click="scan">
-            {{ messages.devices.scanAgain }}
-          </AButton>
-        </div>
+        <h2 class="text-base font-medium m-0">
+          {{ messages.devices.previouslySeen }}
+        </h2>
         <DeviceRow v-for="card in previouslySeen" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" />
       </section>
       <section v-if="blocked.length" :aria-label="messages.devices.blockedDevices" class="stack gap-0 min-w-0">
@@ -133,7 +136,7 @@
 import type { DeviceCard, IpcError } from '@synra/protocol'
 import { Button as AButton, Empty as AEmpty } from 'ant-design-vue'
 import { computed, nextTick, onScopeDispose, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { kernel } from '../app/kernel'
 import AppDialog from '../components/AppDialog.vue'
 import DetailsButton from '../components/DetailsButton.vue'
@@ -149,20 +152,23 @@ import { usePairingStore } from '../stores/pairing'
 const devices = useDevicesStore()
 const route = useRoute()
 const router = useRouter()
-const targetId = computed(() => route.query.device)
+const targetId = computed(() => typeof route.query.device === 'string'
+  ? route.query.device
+  : '')
 const pairing = usePairingStore()
 const startPair = pairing.start
 const unpaired = computed(() => devices.cards.filter(card => !card.paired && !card.blocked))
 const nearby = computed(() => unpaired.value.filter(card => card.online))
 const previouslySeen = computed(() => unpaired.value.filter(card => !card.online))
 const blocked = computed(() => devices.cards.filter(card => card.blocked))
-function clearTarget(): void {
+function clearTarget() {
   const { device: _device, ...query } = route.query
-  void router.replace({ path: route.path, query, hash: route.hash })
+  return router.replace({ path: route.path, query, hash: route.hash })
 }
 
 let disposed = false
 const { snapshotError, refreshing, ready, refresh, startingScan, cancellingScan, scanState, scanning, scanReport, scanError, failedCancelId, scanSummary, scan, cancelScan, retryScan } = useDeviceDiscovery()
+const missingTarget = computed(() => ready.value && !snapshotError.value && !refreshing.value && !scanning.value && !!targetId.value && !devices.get(targetId.value))
 const forgetTarget = ref<DeviceCard>()
 const forgetError = ref<IpcError>()
 const forgetting = ref(false)
@@ -173,6 +179,12 @@ const { visible: forgetVisible, close: closeForget, leave: leaveForget, finishCl
 const notice = ref('')
 const keepButton = ref<InstanceType<typeof AButton>>()
 const pairedHeading = ref<HTMLElement>()
+const pageHeader = ref<InstanceType<typeof PageHeader>>()
+async function dismissMissingTarget(): Promise<void> {
+  await clearTarget()
+  await nextTick()
+  pageHeader.value?.$el.focus()
+}
 let forgetTrigger: HTMLElement | null = null
 async function askForget(card: DeviceCard): Promise<void> {
   if (forgetting.value || !(devices.get(card.deviceId)?.paired || devices.get(card.deviceId)?.blocked))
@@ -216,10 +228,10 @@ async function forget(): Promise<void> {
       : messages.devices.forgotten(target.displayName)
     leaveForget(async () => {
       forgetTarget.value = undefined
-      await refresh()
+      await refresh(true)
       await nextTick()
       if (!disposed)
-        pairedHeading.value?.focus()
+        (pairedHeading.value ?? pageHeader.value?.$el)?.focus()
     })
   }
   finally {

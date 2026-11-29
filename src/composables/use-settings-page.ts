@@ -1,9 +1,9 @@
 import type { IpcError } from '@synra/protocol'
 import type { Operation } from '../features/settings/writes'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { kernel } from '../app/kernel'
-import { useSettingsDraft } from '../components/settings/use-settings-draft'
+import { useDeviceName } from '../features/settings/use-device-name'
 import { usePluginPreferences } from '../features/settings/use-plugin-preferences'
 import { useSettingsWrites } from '../features/settings/writes'
 import { messages } from '../messages'
@@ -41,7 +41,6 @@ export function useSettingsPage() {
   }
   const settings = useSettingsStore()
   const devices = useDevicesStore()
-  const identity = computed(() => devices.identity)
   const readError = ref<IpcError>()
   const loading = ref(false)
   let disposed = false
@@ -51,59 +50,8 @@ export function useSettingsPage() {
   function resetPluginDrafts(operation: Operation): void {
     resetDrafts(operation)
   }
-  const { value: nameDraft, dirty: nameDirty, conflict: nameConflict, reset: resetName } = useSettingsDraft(() => identity.value?.displayName ?? '')
-  const renaming = ref(false)
-  function startRename(): void {
-    resetName()
-    renaming.value = true
-    errors.name = undefined
-    saved.name = false
-    void nextTick(() => document.getElementById('device-name')?.focus())
-  }
-  function cancelRename(): void {
-    resetName()
-    renaming.value = false
-    errors.name = undefined
-  }
-  async function checkName(): Promise<boolean> {
-    const answer = await devices.readIdentity(kernel)
-    if (disposed)
-      return false
-    if (!answer.ok) {
-      errors.name = answer.error
-      return false
-    }
-    needsRead.name = false
-    errors.name = undefined
-    saved.name = true
-    resetName()
-    renaming.value = false
-    return true
-  }
-  async function saveName(): Promise<boolean> {
-    if (busy.name)
-      return false
-    busy.name = true
-    errors.name = undefined
-    try {
-      if (needsRead.name)
-        return await checkName()
-      if (!nameDirty.value || !nameDraft.value.trim())
-        return !nameDirty.value
-      const answer = await kernel.call<null>('identity_set_display_name', { name: nameDraft.value })
-      if (disposed)
-        return false
-      if (!answer.ok) {
-        errors.name = answer.error
-        return false
-      }
-      needsRead.name = true
-      return await checkName()
-    }
-    finally {
-      busy.name = false
-    }
-  }
+  const nameEditor = useDeviceName(writes, () => disposed, () => category.value === 'general')
+  const { renaming, nameDirty, nameConflict, saveName } = nameEditor
   const askCancel = computed(() => settings.value('transfers.confirmCancel') !== false)
   const debugConsole = computed(() => settings.value('ui.debugConsole') !== false)
   const notifyOnReceive = computed(() => settings.value('transfers.notifyOnReceive') !== false)
@@ -255,14 +203,9 @@ export function useSettingsPage() {
   return {
     category,
     selectCategory,
-    identity,
+    ...nameEditor,
     readError,
     loading,
-    renaming,
-    startRename,
-    cancelRename,
-    checkName,
-    saveName,
     askCancel,
     debugConsole,
     notifyOnReceive,
@@ -282,10 +225,6 @@ export function useSettingsPage() {
     saveAndLeave,
     load,
     ...writes,
-    nameDraft,
-    nameDirty,
-    nameConflict,
-    resetName,
     leaveVisible
   }
 }

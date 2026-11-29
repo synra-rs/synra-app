@@ -33,7 +33,7 @@
           </AMenu>
         </template>
       </ADropdown>
-      <AButton ref="installToggle" type="primary" size="small" class="touch-row-action" data-testid="install-toggle" @click="installOpen = true">
+      <AButton type="primary" size="small" class="touch-row-action" data-testid="install-toggle" @click="installOpen = true">
         {{ messages.plugins.workflow.localInstall }}
       </AButton>
     </PageHeader>
@@ -45,26 +45,7 @@
         {{ warning }}
       </p>
     </div>
-    <div v-if="pendingPublisher" class="p-3 border border-line rounded-control stack gap-2">
-      <p class="text-base m-0">
-        {{ messages.plugins.publisherPrompt.title }}
-      </p>
-      <p class="text-sm text-ink-dim font-mono m-0 break-all">
-        {{ pendingPublisher.id }} · {{ pendingPublisher.fingerprint }}
-      </p>
-      <div class="row flex-wrap gap-2">
-        <AButton size="small" :disabled="!!publishers.deciding" @click="decidePending('trusted')">
-          {{ messages.plugins.publisherPrompt.trust }}
-        </AButton>
-        <AButton size="small" :disabled="!!publishers.deciding" @click="decidePending('revoked')">
-          {{ messages.plugins.publisherPrompt.revoke }}
-        </AButton>
-        <AButton type="text" size="small" @click="pendingPublisher = undefined">
-          {{ messages.plugins.publisherPrompt.later }}
-        </AButton>
-      </div>
-      <ErrorNotice v-if="publishers.errors[pendingPublisher.id]" :code="publishers.errors[pendingPublisher.id]!.code" :actions="publishers.errors[pendingPublisher.id]!.actions" />
-    </div>
+    <PublisherPrompt v-if="pendingPublisher" :publisher="pendingPublisher" :busy="!!publishers.deciding" :error="publishers.errors[pendingPublisher.id]" @decide="decidePending" @dismiss="pendingPublisher = undefined" />
     <DetailsButton v-if="library.leftovers.length" :title="messages.plugins.leftBehind(library.leftovers.length)">
       <ul class="m-0 ps-5">
         <li v-for="path in library.leftovers" :key="path" class="font-mono break-all">
@@ -72,7 +53,12 @@
         </li>
       </ul>
     </DetailsButton>
-    <ErrorNotice v-if="library.error" :code="library.error.code" :actions="library.error.actions" @retry="library.load" />
+    <div v-if="library.error && (category === 'installed' || targetId)" class="stack gap-2">
+      <ErrorNotice :code="library.error.code" :detail="library.error.detail" :actions="library.error.actions?.filter(action => action.kind !== 'retry')" />
+      <AButton class="touch-row-action self-start" :loading="library.loading" :disabled="library.loading" @click="library.load()">
+        {{ messages.actions.retry }}
+      </AButton>
+    </div>
     <PageTabs :active-key="category" :aria-label="messages.plugins.title" data-testid="plugin-category" horizontal @change="selectCategory">
       <ATabPane key="installed" :tab="messages.plugins.categories.installed" force-render>
         <div class="stack gap-3 min-w-0" data-testid="plugin-installed-view">
@@ -81,10 +67,16 @@
               <span class="i-carbon-search text-ink-dim" aria-hidden="true" />
             </template>
           </AInput>
-          <p v-if="library.loading && !store.plugins.length" class="text-base text-ink-dim m-0" role="status">
-            {{ messages.plugins.workflow.loading }}
-          </p>
-          <AEmpty v-else-if="!store.plugins.length" :description="messages.plugins.empty" />
+          <template v-if="!store.plugins.length">
+            <p v-if="!library.error && (library.loading || !store.hasSnapshot)" class="text-base text-ink-dim m-0" role="status">
+              {{ messages.plugins.workflow.loading }}
+            </p>
+            <AEmpty v-else-if="!library.error" :description="messages.plugins.empty">
+              <AButton class="touch-row-action" @click="openDiscovery">
+                {{ messages.plugins.categories.discover }}
+              </AButton>
+            </AEmpty>
+          </template>
           <AEmpty v-else-if="!visiblePlugins.length" :description="messages.plugins.noMatch">
             <AButton @click="filter = ''">
               {{ messages.plugins.clearFilter }}
@@ -96,18 +88,18 @@
         </div>
       </ATabPane>
       <ATabPane key="discover" :tab="messages.plugins.categories.discover" force-render>
-        <RegistryDiscover data-testid="plugin-discover-view" @installed="installed" @details="showDetails" />
+        <RegistryDiscover ref="discoverPanel" data-testid="plugin-discover-view" @installed="installed" @details="showDetails" />
       </ATabPane>
     </PageTabs>
     <PluginDetail v-if="targetPlugin" :key="targetPlugin.pluginId" :plugin="targetPlugin" :library="library" :initial-tab="detailTab" @close="leaveTarget" @remove="removing = $event" />
-    <div v-else-if="targetId && !library.loading && !library.error" class="stack gap-2 items-start" data-testid="plugin-target">
+    <div v-else-if="targetId && store.hasSnapshot && !library.loading && !library.error" class="stack gap-2 items-start" data-testid="plugin-target">
       <p class="text-base m-0">
         {{ messages.plugins.notFound(targetId) }}
       </p><AButton @click="leaveTarget">
         {{ messages.plugins.showAll }}
       </AButton>
     </div>
-    <PluginInstallConsent v-if="consentPlugin" :plugin="consentPlugin" :library="library" @close="consentPluginId = ''" />
+    <PluginInstallConsent v-if="consentPlugin" :plugin="consentPlugin" :library="library" @close="consentPluginId = ''" @approved="finishConsent" />
     <PluginRemoval v-if="removingPlugin" :plugin="removingPlugin" :library="library" @close="closeRemoval" />
     <PluginReload v-if="reloadingPlugin" :plugin="reloadingPlugin" :library="library" @close="reloadingId = ''" />
     <PluginSync v-if="syncPlugin" :key="syncPlugin.pluginId" ref="rowSync" triggerless :plugin="syncPlugin" :operations="library.operations" />
@@ -131,6 +123,7 @@ import PluginReload from '../components/plugins/plugin-reload.vue'
 import PluginRemoval from '../components/plugins/plugin-removal.vue'
 import PluginRow from '../components/plugins/plugin-row.vue'
 import PluginSync from '../components/plugins/plugin-sync.vue'
+import PublisherPrompt from '../components/plugins/publisher-prompt.vue'
 import RegistryDiscover from '../components/plugins/registry-discover.vue'
 import { usePluginLibrary } from '../features/plugins/library'
 import { usePublishers } from '../features/plugins/publishers'
@@ -153,7 +146,7 @@ const filter = ref('')
 const installOpen = ref(false)
 const publishersOpen = ref(false)
 const filterInput = ref<{ focus: () => void }>()
-const installToggle = ref<{ $el: HTMLButtonElement }>()
+const discoverPanel = ref<InstanceType<typeof RegistryDiscover>>()
 const consentPluginId = ref('')
 const pendingPublisher = ref<{ id: string, fingerprint: string }>()
 const detailTab = ref('overview')
@@ -198,7 +191,7 @@ onMounted(() => Promise.all([
   publishers.read()
 ]))
 
-function selectCategory(value: string | number): void {
+function selectCategory(value: string | number) {
   const query = { ...route.query }
   if (value === 'discover') {
     query.category = 'discover'
@@ -207,7 +200,13 @@ function selectCategory(value: string | number): void {
     delete query.category
     delete query.q
   }
-  void router.replace({ path: route.path, query, hash: route.hash })
+  return router.replace({ path: route.path, query, hash: route.hash })
+}
+
+async function openDiscovery(): Promise<void> {
+  await selectCategory('discover')
+  await nextTick()
+  discoverPanel.value?.focusSearch()
 }
 
 function showDetails(id: string, tab = 'overview'): void {
@@ -262,8 +261,18 @@ async function installed(report: InstallReport): Promise<void> {
   const known = publishers.list.find(publisher => publisher.publisherId === report.publisherId)
   if (report.publisherId && report.fingerprint && known?.trust !== 'trusted')
     pendingPublisher.value = { id: report.publisherId, fingerprint: report.fingerprint }
-  await nextTick()
-  installToggle.value?.$el.focus()
+}
+function finishConsent(id: string): void {
+  consentPluginId.value = ''
+  library.note = messages.plugins.workflow.approvedHelp
+  filter.value = ''
+  detailTab.value = 'overview'
+  const { category: _category, q: _search, ...query } = route.query
+  void router.replace({
+    path: route.path,
+    query: { ...query, plugin: id },
+    hash: route.hash
+  })
 }
 async function decidePending(trust: 'trusted' | 'revoked'): Promise<void> {
   const pending = pendingPublisher.value

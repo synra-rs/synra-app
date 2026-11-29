@@ -1,5 +1,5 @@
 import type { IpcError, ScanOptions } from '@synra/protocol'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { kernel } from '../app/kernel'
 import { messages } from '../messages'
 import { useDevicesStore } from '../stores/devices'
@@ -9,23 +9,24 @@ export function useDeviceDiscovery() {
   let disposed = false
   const snapshotError = ref<IpcError>()
   const refreshing = ref(false)
-  const ready = ref(devices.identity !== undefined)
-  async function refresh(): Promise<boolean> {
+  const ready = computed(() => devices.hasSnapshot)
+  async function refresh(afterChange = false): Promise<boolean> {
     refreshing.value = true
     try {
-      const answer = await devices.read(kernel, true)
+      const answer = await devices.read(kernel, afterChange)
       if (disposed)
         return false
       snapshotError.value = answer.ok ? undefined : answer.error
-      if (!answer.ok)
-        return false
-      ready.value = true
-      return true
+      return answer.ok
     }
     finally {
       refreshing.value = false
     }
   }
+  onMounted(() => {
+    if (!ready.value)
+      void refresh()
+  })
 
   const NETWORK_SCAN: ScanOptions = { includePaired: false, cachedOnly: false }
   const CACHED_SCAN: ScanOptions = { includePaired: false, cachedOnly: true }
@@ -72,7 +73,7 @@ export function useDeviceDiscovery() {
         }
         scanReport.value = 'cached'
       }
-      const refreshed = await refresh()
+      const refreshed = await refresh(true)
       if (refreshed && !disposed && !devices.scanning && scanReport.value !== 'cached')
         scanReport.value = stopAccepted.value ? 'stopRequested' : 'finished'
     }
@@ -98,7 +99,7 @@ export function useDeviceDiscovery() {
         return
       }
       stopAccepted.value = generation === scanGeneration && (!scanState.value || scanState.value.scanId === id)
-      const refreshed = await refresh()
+      const refreshed = await refresh(true)
       if (refreshed && !disposed && !startingScan.value && !devices.scanning && stopAccepted.value)
         scanReport.value = 'stopRequested'
     }

@@ -2,6 +2,7 @@ import type { LocaleEntries } from '../types'
 
 export const settings = {
   'settings.title': '设置',
+  'settings.loading': '正在读取设置…',
   'settings.navigation': '设置分类',
   'settings.categories.general': '通用',
   'settings.categories.security': '设备与安全',

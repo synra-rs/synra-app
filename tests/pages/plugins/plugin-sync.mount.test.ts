@@ -8,6 +8,13 @@ import { reactive } from 'vue'
 import PluginSync from '@/components/plugins/plugin-sync.vue'
 import { finishDialogExit } from '../../components/dialog-motion.testkit'
 
+const { call } = vi.hoisted(() => ({
+  call: vi.fn()
+}))
+vi.mock('@/app/kernel', () => ({
+  kernel: { call }
+}))
+
 type PluginProps = InstanceType<typeof PluginSync>['$props']
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -40,7 +47,9 @@ const PLAN: SyncPlanDto = {
 } as unknown as SyncPlanDto
 
 /** The smallest object that satisfies how the component uses `operations`. */
-function operations(run: (id: string, kind: string) => Promise<unknown>) {
+type RunOperation = (id: string, kind: string, invoke?: () => Promise<unknown>) => Promise<unknown>
+
+function operations(run: RunOperation) {
   return {
     busy: new Map<string, string>(),
     run
@@ -66,7 +75,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function mountSync(run: (id: string, kind: string) => Promise<unknown>) {
+async function mountSync(run: RunOperation) {
   const wrapper = mount(PluginSync, {
     props: {
       plugin: snapshot(),
@@ -77,6 +86,46 @@ async function mountSync(run: (id: string, kind: string) => Promise<unknown>) {
   await flushPromises()
   return wrapper
 }
+
+it('sends to exactly the selected eligible devices', async () => {
+  const online = PLAN.targets[0]!
+  const selected = { ...online, deviceId: 'd3', displayName: 'Work PC' }
+  const offline = { ...online, deviceId: 'd4', online: false }
+  const plan = {
+    ...PLAN,
+    targets: [online, selected, offline]
+  }
+  call.mockResolvedValue({
+    ok: true,
+    value: { updated: 1, unchanged: 0, failures: [] }
+  })
+  const wrapper = await mountSync(async (_id, kind, invoke) => kind === 'syncPlan'
+    ? { ok: true, value: plan }
+    : invoke?.())
+  try {
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    const body = new DOMWrapper(document.body)
+    const targets = body.get('[data-sync-targets]').findAll('input[type="checkbox"]')
+    expect(targets).toHaveLength(2)
+    expect(targets.every(target => !(target.element as HTMLInputElement).checked)).toBe(true)
+    await targets[1]!.setValue(true)
+    const submit = body.findAll('button').find(button => button.text() === 'Sync to 1 device')!
+    await submit.trigger('click')
+    await flushPromises()
+    expect(call).toHaveBeenCalledWith('plugins_sync_run', {
+      plan: {
+        ...plan,
+        targets: [selected]
+      }
+    })
+    expect(body.get('[data-sync-targets]').text()).toContain('Sync complete')
+  }
+  finally {
+    wrapper.unmount()
+    call.mockReset()
+  }
+})
 
 it('reads the plan when it opens, and offers to send when a target needs the artifact', async () => {
   const run = vi.fn(async (_id: string, kind: string) =>
@@ -94,7 +143,8 @@ it('reads the plan when it opens, and offers to send when a target needs the art
     expect(targets.exists(), 'the plan was not rendered').toBe(true)
     expect(targets.text()).toContain('Pixel 8')
     // One online target needs the artifact, so sending is meaningful.
-    const start = new DOMWrapper(document.body).findAll('button').find(button => button.text() === 'Start sync')
+    const start = new DOMWrapper(document.body).findAll('button').find(button => button.text() === 'Sync to 1 device')
+    expect(start).toBeDefined()
     expect(start?.attributes('disabled'), 'send should be offered when a target needs the artifact').toBeUndefined()
   }
   finally {
@@ -198,7 +248,7 @@ it('closes during a send and shows the result when reopened', async () => {
     await flushPromises()
 
     const body = new DOMWrapper(document.body)
-    const start = body.findAll('button').find(button => button.text() === 'Start sync')!
+    const start = body.findAll('button').find(button => button.text() === 'Sync to 1 device')!
     await start.trigger('click')
     await flushPromises()
 

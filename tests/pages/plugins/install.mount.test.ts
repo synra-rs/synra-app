@@ -64,6 +64,9 @@ describe('local installation', () => {
       pluginId: '@acme/reader',
       granted: ['log:*', 'net:fetch:example.com']
     })
+    await finishDialogExit(consent)
+    expect(document.querySelector('.ant-drawer-open')?.textContent).toContain(messages.plugins.workflow.enableAction)
+    expect(wrapper.findComponent(PluginInstallConsent).exists()).toBe(false)
   })
 
   it('removes the newly installed plugin when permission is rejected', async () => {

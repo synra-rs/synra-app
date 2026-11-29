@@ -1,6 +1,6 @@
 import type { IntentCandidate, IntentRetry, IntentSnapshot, IpcError, TransferSnapshot } from '@synra/protocol'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { kernel } from '../app/kernel'
 import { messages } from '../messages'
 import { errorSentence } from '../messages/errors'
@@ -41,7 +41,6 @@ export function useHomePage() {
   const error = ref<IpcError>()
   const loaded = ref(false)
   const hasActivity = computed(() => !!(intentsStore.intents.length || transfers.value.length || received.value.length))
-  const canFindDevices = computed(() => !!devices.identity && !devices.paired.length)
   function reportReadFailure(command: string, failure: IpcError): void {
     const actions = failure.actions ?? []
     error.value = failure.retryable && !actions.some(action => action.kind === 'retry')
@@ -68,7 +67,7 @@ export function useHomePage() {
     if (notices.latest?.message === 'notice.received')
       void refreshReceived()
   })
-  const cancelling = ref<string | undefined>(undefined)
+  const cancelling = reactive(new Set<string>())
   function percentOf(transfer: TransferSnapshot): number {
     if (transfer.totalBytes <= 0)
       return 0
@@ -88,12 +87,19 @@ export function useHomePage() {
     return messages.home.inFlight.states[transfer.state as keyof typeof messages.home.inFlight.states] ?? transfer.state
   }
   async function cancelTransfer(transfer: TransferSnapshot): Promise<void> {
-    cancelling.value = transfer.transferId
+    const id = transfer.transferId
+    if (cancelling.has(id))
+      return
+    cancelling.add(id)
     error.value = undefined
-    const answer = await kernel.call<null>('transfer_cancel', { transferId: transfer.transferId })
-    cancelling.value = undefined
-    if (!answer.ok)
-      error.value = answer.error
+    try {
+      const answer = await kernel.call<null>('transfer_cancel', { transferId: id })
+      if (!answer.ok)
+        error.value = answer.error
+    }
+    finally {
+      cancelling.delete(id)
+    }
   }
   async function load(): Promise<void> {
     error.value = undefined
@@ -110,23 +116,43 @@ export function useHomePage() {
       reportReadFailure('transfer_received', receivedAnswer.error)
     loaded.value = true
   }
-  const deciding = ref<string | undefined>(undefined)
+  const deciding = reactive(new Set<string>())
+  const decisionErrors = reactive(new Map<string, Pick<IpcError, 'code' | 'params' | 'actions'>>())
   async function decide(intent: IntentSnapshot, decision: Record<string, unknown>): Promise<void> {
-    error.value = undefined
-    deciding.value = intent.intentId
-    const answer = await kernel.call<null>('intent_decide', {
-      intentId: intent.intentId,
-      decision
-    })
-    deciding.value = undefined
-    if (!answer.ok) {
-      error.value = answer.error
+    const id = intent.intentId
+    if (deciding.has(id))
+      return
+    decisionErrors.delete(id)
+    deciding.add(id)
+    try {
+      const answer = await kernel.call<null>('intent_decide', { intentId: id, decision })
+      if (!answer.ok) {
+        decisionErrors.set(id, {
+          code: answer.error.code,
+          params: answer.error.params,
+          actions: answer.error.actions?.filter(action => action.kind !== 'retry') ?? []
+        })
+        return
+      }
+      await load()
+    }
+    finally {
+      deciding.delete(id)
+    }
+  }
+  async function accept(intent: IntentSnapshot, candidate: IntentCandidate, choiceIndex: number): Promise<void> {
+    if (!canAccept(intent))
+      return
+    if (choosesPlugin(intent)) {
+      const action = intent.prompt?.options[choiceIndex]
+      await decide(intent, { decision: 'choosePlugin', pluginId: candidate.pluginId, action })
       return
     }
-    await load()
-  }
-  async function accept(intent: IntentSnapshot, candidate: IntentCandidate): Promise<void> {
-    await decide(intent, { decision: 'accept', deviceId: candidate.deviceId })
+    if (!candidate.online)
+      return
+    await decide(intent, intent.state === 'confirming'
+      ? { decision: 'acceptDefault' }
+      : { decision: 'accept', deviceId: candidate.deviceId })
   }
   async function decline(intent: IntentSnapshot): Promise<void> {
     await decide(intent, { decision: 'decline', reason: null })
@@ -141,10 +167,28 @@ export function useHomePage() {
       'cancelled'
     ].includes(intent.state)
   }
+  function canAccept(intent: IntentSnapshot): boolean {
+    return intent.state === 'choosing' || intent.state === 'confirming'
+  }
+  function choosesPlugin(intent: IntentSnapshot): boolean {
+    return intent.state === 'choosing' && (intent.prompt?.message === 'intent.choosePlugin' || (intent.candidates?.length ?? 0) > 1)
+  }
+  function taskChoices(intent: IntentSnapshot): readonly IntentCandidate[] {
+    const candidates = intent.candidates ?? []
+    const candidate = candidates[0]
+    if (!candidate || intent.state !== 'choosing' || choosesPlugin(intent))
+      return candidates
+    return [
+      candidate,
+      ...devices.paired.filter(device => device.deviceId !== candidate.deviceId).map(device => ({
+        ...candidate,
+        deviceId: device.deviceId,
+        online: device.online
+      }))
+    ]
+  }
   function needsAttention(intent: IntentSnapshot): boolean {
-    return !!intent.retry?.gaveUp || [
-      'choosing',
-      'confirming',
+    return canAccept(intent) || !!intent.retry?.gaveUp || [
       'failed',
       'noHandler',
       'timedOut',
@@ -155,6 +199,8 @@ export function useHomePage() {
     return plugins.plugin(pluginId)?.title || pluginId
   }
   function deviceName(deviceId: string): string {
+    if (devices.identity?.deviceId === deviceId)
+      return messages.home.received.thisDevice
     return devices.byId.get(deviceId)?.displayName ?? deviceId
   }
   function intentStateLabel(state: string): string {
@@ -199,7 +245,6 @@ export function useHomePage() {
     error,
     loaded,
     hasActivity,
-    canFindDevices,
     received,
     cancelling,
     percentOf,
@@ -209,8 +254,12 @@ export function useHomePage() {
     cancelTransfer,
     load,
     deciding,
+    decisionErrors,
     accept,
     decline,
+    canAccept,
+    choosesPlugin,
+    taskChoices,
     canDecline,
     deviceName,
     pluginTitle,

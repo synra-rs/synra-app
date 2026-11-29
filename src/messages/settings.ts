@@ -7,6 +7,7 @@
  */
 export const settings = {
   title: 'Settings',
+  loading: 'Loading settings…',
   navigation: 'Settings category',
   categories: {
     general: 'General',

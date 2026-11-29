@@ -35,10 +35,13 @@
       </p>
       <ErrorNotice v-if="pairing.error" :code="pairing.error.code" :params="pairing.error.params" :actions="pairing.error.actions?.filter(action => action.kind !== 'retry')" />
       <div v-if="pairing.snapshot.phase !== 'asked'" class="row gap-2 justify-end">
+        <AButton v-if="router && pairing.snapshot.outcome === 'paired'" type="primary" class="touch-row-action" @click="viewPlugins">
+          {{ messages.devices.viewPlugins }}
+        </AButton>
         <AButton v-if="pairing.snapshot.phase === 'waiting'" :loading="pairing.busy" :disabled="pairing.busy" @click="pairing.cancel">
           {{ messages.devices.pairingWithdraw }}
         </AButton>
-        <AButton v-else-if="!isDrawer" type="primary" :disabled="pairing.busy" @click="pairing.close">
+        <AButton v-else-if="!isDrawer" :type="pairing.snapshot.outcome === 'paired' ? 'default' : 'primary'" :disabled="pairing.busy" @click="pairing.close">
           {{ messages.devices.pairingClose }}
         </AButton>
       </div>
@@ -48,7 +51,8 @@
 
 <script setup lang="ts">
 import { Button as AButton } from 'ant-design-vue'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
+import { routerKey } from 'vue-router'
 import { messages } from '../messages'
 import { useDialogVisibility } from '../stores/dialogs'
 import { usePairingStore } from '../stores/pairing'
@@ -56,6 +60,12 @@ import AppDialog from './AppDialog.vue'
 import ErrorNotice from './ErrorNotice.vue'
 
 const pairing = usePairingStore()
+const router = inject(routerKey, null)
+async function viewPlugins(): Promise<void> {
+  await pairing.close()
+  if (!pairing.visible)
+    await router?.push('/plugins')
+}
 const canDismissOutcome = computed(() => !pairing.busy && pairing.snapshot.phase !== 'asked' && pairing.snapshot.phase !== 'waiting')
 const visible = useDialogVisibility(computed(() => pairing.visible), 100, () => {
   void pairing.close()

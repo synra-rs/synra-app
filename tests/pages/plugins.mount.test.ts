@@ -112,5 +112,13 @@ describe('the plugin workspace', () => {
     const { wrapper } = await mountPage('/plugins?plugin=%40acme%2Freader')
     expect(wrapper.getComponent(ErrorNotice).props('code')).toBe('unavailable')
     expect(wrapper.find('[data-testid="plugin-target"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain(messages.plugins.empty)
+
+    answer({ plugins_list: [] })
+    await click(wrapper, messages.actions.retry)
+    expect(wrapper.findComponent(ErrorNotice).exists()).toBe(false)
+    expect(wrapper.text()).toContain(messages.plugins.empty)
+    await click(wrapper, messages.plugins.categories.discover)
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(messages.plugins.catalog.placeholder)
   })
 })

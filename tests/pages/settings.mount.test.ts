@@ -92,6 +92,7 @@ describe('the settings page', () => {
     await rename?.trigger('click')
     const input = wrapper.find('input#device-name')
     expect(input.exists(), 'the name input did not open').toBe(true)
+    expect(document.activeElement).toBe(input.element)
     await input.setValue('Kitchen tablet')
     const save = wrapper.findAll('button').find(button => button.text() === messages.settings.field.save)
     expect(save, 'the save button is missing').toBeDefined()
@@ -99,6 +100,7 @@ describe('the settings page', () => {
     await flushPromises()
     expect(mocks.call).toHaveBeenCalledWith('identity_set_display_name', { name: 'Kitchen tablet' })
     expect(wrapper.text()).toContain('Kitchen tablet')
+    expect(document.activeElement?.textContent?.trim()).toBe(messages.settings.field.rename)
     wrapper.unmount()
   })
   it('shows a preference the kernel has a value for', async () => {

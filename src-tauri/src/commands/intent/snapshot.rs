@@ -111,10 +111,21 @@ pub(super) fn snapshot_of(
             .iter()
             .map(|candidate| candidate_card(state, candidate))
             .collect(),
-        // ★ No prompt, and that is a real absence rather than an oversight: the kernel asks "which plugin?" and "where?"
-        // through its *state*, and the interface's `IntentPrompt` wants a message key and a list of options. Mapping one
-        // to the other would be the shell writing the question, which is the kernel's to write.
-        prompt: None,
+        prompt: (view.state == "choosing"
+            && (view.candidates.len() > 1
+                || view
+                    .candidates
+                    .iter()
+                    .any(|candidate| candidate.suggested_target.is_some())))
+        .then(|| synra_ipc::dto::IntentPrompt {
+            message: "intent.choosePlugin".to_owned(),
+            params: serde_json::Value::Null,
+            options: view
+                .candidates
+                .iter()
+                .map(|candidate| candidate.action.clone())
+                .collect(),
+        }),
         // ★ The kernel's sentence is not what a user reads: `from_synra_error` keeps the code, turns it into a message key,
         // and carries the sentence as a detail for a bug report. Until this line existed the field was always `None`, so the
         // page's "why did it fail?" line had nothing to show for a real failure.

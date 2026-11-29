@@ -1,0 +1,16 @@
+{
+  "product": "Synra",
+  "platform": "both",
+  "language": "zh",
+  "phases": {
+    "1": { "status": "done", "file": "phase1-context.md", "summary": "局域网设备协作宿主，覆盖首次配对、日常任务处理与管理排障。" },
+    "2": { "status": "done", "file": "phase2-architecture.md", "summary": "四个宿主主页面，桌面侧栏与移动底栏映射一致，详情与系统请求作为关联弹层。" },
+    "3": { "status": "done", "file": "phase3-userflows.md", "summary": "覆盖配对、安装授权、启用打开、插件同步、任务选择和失败恢复，并补充整体使用流程。" },
+    "4": { "status": "done", "file": "phase4-page-specs/", "summary": "四个页面交互规格及整体流程增量，覆盖首页常用插件、目标同步和异常恢复。", "pagesCompleted": ["P01", "P02", "P03", "P04"], "pagesTotal": 4 },
+    "5": { "status": "pending", "file": null, "summary": null },
+    "6": { "status": "pending", "file": null, "summary": null },
+    "7": { "status": "pending", "file": null, "summary": null, "pagesCompleted": [], "pagesTotal": 4 },
+    "8": { "status": "pending", "file": null, "summary": null, "reviewRounds": 0, "reviewResult": null }
+  },
+  "lastUpdated": "2026-11-30T00:00:15+08:00"
+}

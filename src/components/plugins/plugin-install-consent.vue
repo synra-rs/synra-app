@@ -31,7 +31,7 @@
         {{ messages.plugins.workflow.rejectInstall }}
       </AButton>
       <AButton type="primary" :loading="busy" @click="accept">
-        {{ messages.plugins.workflow.acceptInstall }}
+        {{ capabilities.length ? messages.plugins.workflow.acceptInstall : messages.plugins.workflow.allowRun }}
       </AButton>
     </template>
   </AppDialog>
@@ -53,7 +53,7 @@ import AppDialog from '../AppDialog.vue'
 import ErrorNotice from '../ErrorNotice.vue'
 
 const props = defineProps<{ plugin: PluginSnapshot, library: PluginLibrary }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [], approved: [pluginId: string] }>()
 const store = usePluginsStore()
 const capabilities = computed(() => [
   ...new Set(props.plugin.requested ?? [])
@@ -77,7 +77,7 @@ async function accept(): Promise<void> {
   leave(() => {
     if (store.plugin(props.plugin.pluginId) === previous)
       store.upsert(answer.value)
-    emit('close')
+    emit('approved', answer.value.pluginId)
   })
 }
 

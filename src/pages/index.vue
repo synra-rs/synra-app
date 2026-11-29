@@ -20,13 +20,6 @@
     <PageHeader :title="messages.home.title" />
     <ErrorNotice v-if="error" :code="error.code" :params="error.params" :actions="error.actions" @retry="load" />
     <ASpin v-if="!loaded && !hasActivity" class="self-center" />
-    <AEmpty v-else-if="!hasActivity && !error" :description="messages.home.empty">
-      <RouterLink v-if="canFindDevices && router" v-slot="{ href, navigate }" to="/devices" custom>
-        <AButton type="primary" :href="href" @click="navigate">
-          {{ messages.home.findDevices }}
-        </AButton>
-      </RouterLink>
-    </AEmpty>
     <HomeTaskList :items="taskGroups.attention" :title="messages.home.received.attention" :model="home" />
     <section v-if="transfers.length" class="stack gap-2 min-w-0">
       <h2 class="text-base font-medium m-0">
@@ -55,14 +48,15 @@
 
                   @confirm="cancelTransfer(transfer)"
                 >
-                  <AButton size="small" :loading="cancelling === transfer.transferId">
+                  <AButton size="small" :loading="cancelling.has(transfer.transferId)" :disabled="cancelling.has(transfer.transferId)">
                     {{ messages.home.inFlight.cancel }}
                   </AButton>
                 </APopconfirm>
                 <AButton
                   v-else
                   size="small"
-                  :loading="cancelling === transfer.transferId"
+                  :loading="cancelling.has(transfer.transferId)"
+                  :disabled="cancelling.has(transfer.transferId)"
                   @click="cancelTransfer(transfer)"
                 >
                   {{ messages.home.inFlight.cancel }}
@@ -87,6 +81,8 @@
       </AList>
     </section>
     <HomeTaskList :items="taskGroups.ongoing" :title="messages.home.received.ongoing" :model="home" />
+    <HomeWorkspace v-if="router" />
+    <AEmpty v-if="loaded && !hasActivity && !error" :description="messages.home.empty" />
     <HomeTaskList :items="taskGroups.history" :title="messages.home.received.title" :model="home" />
     <section v-if="received.length" class="stack gap-2 min-w-0">
       <h2 class="text-base font-medium m-0">
@@ -113,9 +109,10 @@
 <script setup lang="ts">
 import { Button as AButton, Empty as AEmpty, List as AList, Popconfirm as APopconfirm, Progress as AProgress, Spin as ASpin, Tag as ATag } from 'ant-design-vue'
 import { inject } from 'vue'
-import { routerKey, RouterLink } from 'vue-router'
+import { routerKey } from 'vue-router'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import HomeTaskList from '../components/home/HomeTaskList.vue'
+import HomeWorkspace from '../components/home/HomeWorkspace.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useHomePage } from '../composables/use-home-page'
 import { messages } from '../messages'
@@ -124,5 +121,5 @@ import { formatDateTime } from '../utils/locale-format'
 
 const router = inject(routerKey, null)
 const home = useHomePage()
-const { askBeforeCancel, error, loaded, hasActivity, canFindDevices, received, cancelling, percentOf, progressLabel, directionOf, stateLabel, cancelTransfer, load, taskGroups, transfers } = home
+const { askBeforeCancel, error, loaded, hasActivity, received, cancelling, percentOf, progressLabel, directionOf, stateLabel, cancelTransfer, load, taskGroups, transfers } = home
 </script>

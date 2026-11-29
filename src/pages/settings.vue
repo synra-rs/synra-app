@@ -9,6 +9,9 @@
         {{ messages.actions.retry }}
       </AButton>
     </div>
+    <p v-else-if="loading && (!configReady || !identity)" class="text-base text-ink-dim m-0" role="status">
+      {{ messages.settings.loading }}
+    </p>
     <PageTabs
       data-testid="settings-category"
       :aria-label="messages.settings.navigation"
@@ -19,7 +22,7 @@
       <ATabPane key="general" :tab="messages.settings.categories.general" force-render>
         <div class="stack gap-5 min-w-0" data-testid="settings-general">
           <SettingsGroup :title="messages.settings.preferences">
-            <SettingsRow :label="messages.settings.field.name" :for-id="renaming ? 'device-name' : undefined" :stacked="renaming">
+            <SettingsRow id="device-name-row" :label="messages.settings.field.name" :for-id="renaming ? 'device-name' : undefined" :stacked="renaming">
               <template v-if="renaming">
                 <AInput id="device-name" v-model:value="nameDraft" :disabled="busy.name || needsRead.name" @press-enter="(event: KeyboardEvent) => { if (!event.isComposing) saveName() }" />
                 <div class="row flex-wrap gap-2">
@@ -37,7 +40,7 @@
               </template>
               <div v-else-if="identity" class="row gap-2 max-w-46 min-w-0 justify-end sm:max-w-full">
                 <span class="text-sm text-ink-dim min-w-0 truncate" :title="identity.displayName">{{ identity.displayName }}</span>
-                <AButton type="text" class="shrink-0" :disabled="busy.name" @click="startRename">
+                <AButton id="rename-device" type="text" class="shrink-0" :disabled="busy.name" @click="startRename">
                   {{ messages.settings.field.rename }}
                 </AButton>
               </div>
@@ -86,7 +89,7 @@
             <p class="text-sm text-ink-dim m-0 py-3">
               {{ messages.settings.trusted.detail }}
             </p>
-            <p v-if="!trusted.length" class="text-base text-ink-dim m-0 py-3">
+            <p v-if="configReady && !trusted.length" class="text-base text-ink-dim m-0 py-3">
               {{ messages.settings.trusted.empty }}
             </p>
             <SettingsRow v-for="device in trusted" :key="device.id" :label="device.name">

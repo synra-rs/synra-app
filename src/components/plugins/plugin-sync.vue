@@ -23,11 +23,24 @@
       <ul v-if="plan?.targets.length" class="m-0 p-0 list-none stack gap-3" data-sync-targets>
         <li v-for="target in plan.targets" :key="target.deviceId" class="stack gap-1 min-w-0">
           <div class="text-base row-between flex-wrap gap-2 min-w-0">
-            <span class="min-w-0 break-all">{{ target.displayName || target.deviceId }}</span>
+            <ACheckbox
+              v-if="target.online && target.needsArtifact"
+              :checked="selectedIds.includes(target.deviceId)"
+              :disabled="busy || stale || !!report"
+              @change="event => selectTarget(target.deviceId, event.target.checked === true)"
+            >
+              {{ target.displayName || target.deviceId }}
+            </ACheckbox>
+            <span v-else class="min-w-0 break-all">{{ target.displayName || target.deviceId }}</span>
             <span class="text-sm text-ink-dim">{{ target.online ? messages.plugins.sync.online : messages.plugins.sync.offline }}</span>
           </div>
           <p class="text-sm text-ink-dim m-0 break-all">
-            {{ target.needsArtifact ? messages.plugins.sync.needed : messages.plugins.sync.current }}
+            <template v-if="report && selectedIds.includes(target.deviceId)">
+              {{ report.failures?.some(failure => failure.deviceId === target.deviceId) ? messages.plugins.sync.targetFailed : messages.plugins.sync.targetDone }}
+            </template>
+            <template v-else>
+              {{ target.needsArtifact ? messages.plugins.sync.needed : messages.plugins.sync.current }}
+            </template>
             <span v-if="target.version" class="block">{{ messages.plugins.version }} {{ target.version }}</span>
           </p>
         </li>
@@ -41,6 +54,9 @@
       <p v-else-if="plan && !plan.targets.some(target => target.needsArtifact && target.online) && !report" class="text-base text-ink-dim m-0">
         {{ messages.plugins.sync.noneOnline }}
       </p>
+      <RouterLink v-if="router && plan && !eligibleTargets.length && (!plan.targets.length || plan.targets.some(target => target.needsArtifact))" class="self-start" to="/devices">
+        {{ messages.devices.showDevices }}
+      </RouterLink>
       <div v-if="report" class="stack gap-2" role="status" data-sync-report>
         <p class="text-base m-0">
           {{ messages.plugins.syncDone(report.updated, report.unchanged, report.failures?.length ?? 0) }}
@@ -66,7 +82,7 @@
           {{ messages.plugins.sync.refresh }}
         </AButton>
         <AButton v-if="plan && !report" type="primary" :loading="sending" :disabled="!canSend || operations.busy.has(plugin.pluginId)" @click="send">
-          {{ messages.plugins.sync.start }}
+          {{ selectedTargets.length ? messages.plugins.sync.sendTo(selectedTargets.length) : messages.plugins.sync.start }}
         </AButton>
       </div>
     </div>
@@ -77,8 +93,9 @@
 import type { PluginSnapshot, SyncPlanDto, SyncReport } from '@synra/protocol'
 import type { Failure } from '../../features/plugins/actions'
 import type { usePluginOperations } from '../../features/plugins/operations'
-import { Button as AButton } from 'ant-design-vue'
-import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { Button as AButton, Checkbox as ACheckbox } from 'ant-design-vue'
+import { computed, inject, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { routerKey, RouterLink } from 'vue-router'
 import { kernel } from '../../app/kernel'
 import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { planSync, runSync } from '../../features/plugins/actions'
@@ -88,9 +105,11 @@ import DetailsButton from '../DetailsButton.vue'
 import ErrorNotice from '../ErrorNotice.vue'
 
 const props = defineProps<{ plugin: PluginSnapshot, operations: ReturnType<typeof usePluginOperations>, triggerless?: boolean }>()
+const router = inject(routerKey, null)
 const opened = ref(false)
 const { visible, close, finishClose } = useAnimatedDialog(50, release, { requested: opened })
 const plan = ref<SyncPlanDto>()
+const selectedIds = ref<string[]>([])
 const report = ref<SyncReport>()
 const error = ref<Failure>()
 const stale = ref(false)
@@ -99,13 +118,16 @@ const closeButton = ref<{ $el: HTMLButtonElement }>()
 const refreshButton = ref<{ $el: HTMLButtonElement }>()
 const sending = computed(() => props.operations.busy.get(props.plugin.pluginId) === 'syncRun')
 const busy = computed(() => sending.value || props.operations.busy.get(props.plugin.pluginId) === 'syncPlan')
-const canSend = computed(() => !stale.value && plan.value?.targets.some(target => target.needsArtifact && target.online))
+const eligibleTargets = computed(() => plan.value?.targets.filter(target => target.needsArtifact && target.online) ?? [])
+const selectedTargets = computed(() => eligibleTargets.value.filter(target => selectedIds.value.includes(target.deviceId)))
+const canSend = computed(() => !stale.value && selectedTargets.value.length > 0)
 let revision = 0
 let alive = true
 
 watch(() => [props.plugin.pluginId, props.plugin.version], () => {
   revision++
   plan.value = undefined
+  selectedIds.value = []
   report.value = undefined
   error.value = undefined
   stale.value = opened.value
@@ -141,6 +163,9 @@ async function readPlan(): Promise<void> {
     return
   if (outcome.ok) {
     plan.value = outcome.value
+    selectedIds.value = eligibleTargets.value.filter(target => selectedIds.value.includes(target.deviceId)).map(target => target.deviceId)
+    if (!selectedIds.value.length && eligibleTargets.value.length === 1)
+      selectedIds.value = [eligibleTargets.value[0]!.deviceId]
     report.value = undefined
     stale.value = false
   }
@@ -150,13 +175,21 @@ async function readPlan(): Promise<void> {
   }
 }
 
+function selectTarget(id: string, checked: boolean): void {
+  if (checked && !selectedIds.value.includes(id))
+    selectedIds.value.push(id)
+  else if (!checked)
+    selectedIds.value = selectedIds.value.filter(selected => selected !== id)
+}
+
 async function send(): Promise<void> {
   const chosen = plan.value
   if (!chosen || !canSend.value || report.value || props.operations.busy.has(props.plugin.pluginId))
     return
   const current = ++revision
   error.value = undefined
-  const outcome = await props.operations.run(props.plugin.pluginId, 'syncRun', () => runSync(kernel, chosen))
+  const selectedPlan = { ...chosen, targets: selectedTargets.value }
+  const outcome = await props.operations.run(props.plugin.pluginId, 'syncRun', () => runSync(kernel, selectedPlan))
   if (!alive || current !== revision || !outcome)
     return
   if (outcome.ok) {
