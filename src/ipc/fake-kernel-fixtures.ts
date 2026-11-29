@@ -162,7 +162,7 @@ export const INTENT: IntentSnapshot = {
   state: 'succeeded',
   pluginId: '@synra-plugin/github',
   candidates: [],
-  startedAtMs: 0
+  startedAtMs: 1_700_000_000_000
 }
 
 /**

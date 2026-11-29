@@ -2,13 +2,15 @@ import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { setLocalePreference } from '@/app/locale'
+import { PLUGINS } from '@/ipc/fake-kernel-fixtures'
 import { answer, DEVICES, HomePage, IDENTITY, INTENT, messages, mocks, router, useDevicesStore } from './index.testkit'
 
 describe('the home page', () => {
   it.each(['en', 'zh-CN'])('shows activity data without built-in feature launchers in %s', async (language) => {
     setLocalePreference(language)
     answer({
-      intent_list: [INTENT]
+      intent_list: [INTENT],
+      plugins_list: PLUGINS
     })
     const wrapper = mount(HomePage, {
       global: {
@@ -21,13 +23,15 @@ describe('the home page', () => {
       await flushPromises()
       expect(wrapper.text()).toContain(messages.home.received.title)
       expect(wrapper.text()).toContain(messages.home.received.states.succeeded)
-      expect(wrapper.text()).toContain('@synra-plugin/github')
+      expect(wrapper.text()).toContain(PLUGINS[0]!.title)
+      expect(wrapper.get('time').attributes('datetime')).toBe(new Date(INTENT.startedAtMs).toISOString())
       expect(wrapper.text()).not.toContain('01HQ00000000000000000TRACE1')
       const details = wrapper.findAll('button').find(button => button.text() === messages.home.received.details)
       expect(details).toBeDefined()
       await details!.trigger('click')
       await flushPromises()
       expect(document.querySelector('.ant-drawer-open')?.textContent).toContain('01HQ00000000000000000TRACE1')
+      expect(document.querySelector('.ant-drawer-open')?.textContent).toContain(INTENT.pluginId)
       const labels = wrapper.findAll('button').map(button => button.text())
       for (const retired of [
         'Share',
@@ -37,7 +41,12 @@ describe('the home page', () => {
       ])
         expect(labels).not.toContain(retired)
       expect(wrapper.findComponent({ name: 'AInput' }).exists()).toBe(false)
-      expect(mocks.call.mock.calls.every(([command]) => ['intent_list', 'transfer_list', 'transfer_received'].includes(command))).toBe(true)
+      expect(mocks.call.mock.calls.every(([command]) => [
+        'intent_list',
+        'transfer_list',
+        'transfer_received',
+        'plugins_list'
+      ].includes(command))).toBe(true)
     }
     finally {
       wrapper.unmount()
@@ -152,7 +161,7 @@ describe('the home page', () => {
     }
   })
 
-  it('puts tasks waiting for a choice before finished tasks', async () => {
+  it('shows choices and failed tasks first followed by ongoing and finished tasks', async () => {
     answer({
       intent_list: [
         INTENT,
@@ -161,6 +170,18 @@ describe('the home page', () => {
           intentId: 'pending',
           pluginId: 'Pending plugin',
           state: 'choosing'
+        },
+        {
+          ...INTENT,
+          intentId: 'failed',
+          pluginId: 'Failed plugin',
+          state: 'failed'
+        },
+        {
+          ...INTENT,
+          intentId: 'ongoing',
+          pluginId: 'Running plugin',
+          state: 'dispatching'
         }
       ]
     })
@@ -168,9 +189,11 @@ describe('the home page', () => {
     try {
       await flushPromises()
       const tasks = wrapper.findAll('.ant-list-item').map(row => row.text())
-      expect(tasks).toHaveLength(2)
+      expect(tasks).toHaveLength(4)
       expect(tasks[0]).toContain('Pending plugin')
-      expect(tasks[1]).toContain(INTENT.pluginId)
+      expect(tasks[1]).toContain('Failed plugin')
+      expect(tasks[2]).toContain('Running plugin')
+      expect(tasks[3]).toContain(INTENT.pluginId)
     }
     finally {
       wrapper.unmount()

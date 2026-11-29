@@ -1,6 +1,14 @@
 <template>
   <DetailsButton :title="messages.home.received.detailsTitle" :label="messages.home.received.details">
     <dl class="text-sm m-0 stack gap-4">
+      <div v-if="intent.pluginId" class="stack gap-1">
+        <dt class="text-ink-dim">
+          {{ messages.plugins.pluginId }}
+        </dt>
+        <dd class="font-mono m-0 select-text break-all">
+          {{ intent.pluginId }}
+        </dd>
+      </div>
       <div v-if="intent.startedAtMs !== undefined" class="stack gap-1">
         <dt class="text-ink-dim">
           {{ messages.home.received.startedAt }}

@@ -3,6 +3,7 @@ import type { LocaleEntries } from '../types'
 export const home = {
   'home.title': '首页',
   'home.empty': '任务、传输进度和收到的文件会显示在这里。',
+  'home.findDevices': '查找设备',
   'home.inFlight.title': '正在传输',
   'home.inFlight.sending': '正在发送',
   'home.inFlight.receiving': '正在接收',
@@ -13,7 +14,9 @@ export const home = {
   'home.inFlight.progress': '{done} / {total}',
   'home.inFlight.states.active': '传输中',
   'home.inFlight.states.offered': '等待对方确认',
-  'home.received.title': '任务',
+  'home.received.title': '最近任务',
+  'home.received.attention': '需要处理',
+  'home.received.ongoing': '进行中的任务',
   'home.received.accept': '接受',
   'home.received.decline': '拒绝',
   'home.received.offline': '离线',

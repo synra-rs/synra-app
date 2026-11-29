@@ -1,6 +1,7 @@
 export const home = {
   title: 'Home',
   empty: 'Tasks, transfers and received files will appear here.',
+  findDevices: 'Find devices',
 
   inFlight: {
     title: 'In flight',
@@ -24,7 +25,9 @@ export const home = {
   },
 
   received: {
-    title: 'Tasks',
+    title: 'Recent tasks',
+    attention: 'Needs attention',
+    ongoing: 'Tasks in progress',
     accept: 'Accept',
     decline: 'Decline',
     offline: 'offline',

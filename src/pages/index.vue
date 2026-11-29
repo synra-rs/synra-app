@@ -20,7 +20,14 @@
     <PageHeader :title="messages.home.title" show-search />
     <ErrorNotice v-if="error" :code="error.code" :params="error.params" :actions="error.actions" @retry="load" />
     <ASpin v-if="!loaded && !hasActivity" class="self-center" />
-    <AEmpty v-else-if="!hasActivity && !error" :description="messages.home.empty" />
+    <AEmpty v-else-if="!hasActivity && !error" :description="messages.home.empty">
+      <RouterLink v-if="canFindDevices && router" v-slot="{ href, navigate }" to="/devices" custom>
+        <AButton type="primary" :href="href" @click="navigate">
+          {{ messages.home.findDevices }}
+        </AButton>
+      </RouterLink>
+    </AEmpty>
+    <HomeTaskList :items="taskGroups.attention" :title="messages.home.received.attention" :model="home" />
     <section v-if="transfers.length" class="stack gap-2 min-w-0">
       <h2 class="text-base font-medium m-0">
         {{ messages.home.inFlight.title }}
@@ -79,57 +86,8 @@
         </AList.Item>
       </AList>
     </section>
-    <section v-if="intents.length" class="stack gap-2 min-w-0">
-      <h2 class="text-base font-medium m-0">
-        {{ messages.home.received.title }}
-      </h2>
-      <AList size="small" class="px-3 border border-line rounded-surface bg-surface sm:px-4">
-        <AList.Item v-for="intent in intents" :key="intent.intentId" :style="{ paddingInline: 0 }">
-          <div class="stack gap-2 min-w-0 w-full">
-            <div class="row-between gap-2 min-w-0">
-              <div class="row flex-wrap gap-2 min-w-0">
-                <ATag class="m-0" :color="intentStateColor(intent.state)">
-                  {{ intentStateLabel(intent.state) }}
-                </ATag>
-                <span v-if="intent.pluginId" class="text-sm text-ink-dim font-mono min-w-0 truncate" :title="intent.pluginId">{{ intent.pluginId }}</span>
-              </div>
-              <TaskDetailsButton v-if="intent.traceId || intent.startedAtMs !== undefined" :intent="intent" />
-            </div>
-            <p v-if="intent.retry" class="text-sm text-ink-dim m-0">
-              {{ retryLabel(intent.retry) }}
-            </p>
-            <div v-for="candidate in intent.candidates" :key="candidate.deviceId" class="row-between gap-2">
-              <span class="text-sm min-w-0 truncate">
-                {{ candidate.title }} · {{ deviceName(candidate.deviceId) }}
-                <span class="text-ink-dim font-mono" :title="candidate.deviceId">{{ candidate.deviceId }}</span>
-                <span v-if="!candidate.online" class="text-ink-dim"> · {{ messages.home.received.offline }}</span>
-              </span>
-              <AButton
-                size="small"
-                :disabled="!candidate.online"
-                :loading="deciding === intent.intentId"
-                @click="accept(intent, candidate)"
-              >
-                {{ messages.home.received.accept }}
-              </AButton>
-            </div>
-            <div v-if="canDecline(intent)" class="row gap-2">
-              <AButton
-                size="small"
-                danger
-                :loading="deciding === intent.intentId"
-                @click="decline(intent)"
-              >
-                {{ messages.home.received.decline }}
-              </AButton>
-            </div>
-            <p v-if="intent.error" class="text-sm m-0">
-              <span class="text-error">{{ intentError(intent) }}</span>
-            </p>
-          </div>
-        </AList.Item>
-      </AList>
-    </section>
+    <HomeTaskList :items="taskGroups.ongoing" :title="messages.home.received.ongoing" :model="home" />
+    <HomeTaskList :items="taskGroups.history" :title="messages.home.received.title" :model="home" />
     <section v-if="received.length" class="stack gap-2 min-w-0">
       <h2 class="text-base font-medium m-0">
         {{ messages.home.receivedFiles.title }}
@@ -154,13 +112,17 @@
 
 <script setup lang="ts">
 import { Button as AButton, Empty as AEmpty, List as AList, Popconfirm as APopconfirm, Progress as AProgress, Spin as ASpin, Tag as ATag } from 'ant-design-vue'
+import { inject } from 'vue'
+import { routerKey, RouterLink } from 'vue-router'
 import ErrorNotice from '../components/ErrorNotice.vue'
-import TaskDetailsButton from '../components/home/TaskDetailsButton.vue'
+import HomeTaskList from '../components/home/HomeTaskList.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useHomePage } from '../composables/use-home-page'
 import { messages } from '../messages'
 import { formatBytes } from '../utils/format'
 import { formatDateTime } from '../utils/locale-format'
 
-const { askBeforeCancel, error, loaded, hasActivity, received, cancelling, percentOf, progressLabel, directionOf, stateLabel, cancelTransfer, load, deciding, accept, decline, canDecline, deviceName, intentStateLabel, intentStateColor, retryLabel, intentError, intents, transfers } = useHomePage()
+const router = inject(routerKey, null)
+const home = useHomePage()
+const { askBeforeCancel, error, loaded, hasActivity, canFindDevices, received, cancelling, percentOf, progressLabel, directionOf, stateLabel, cancelTransfer, load, taskGroups, transfers } = home
 </script>

@@ -8,6 +8,7 @@ import { detailOf } from '../messages/failure-detail'
 import { useDevicesStore } from '../stores/devices'
 import { useIntentsStore } from '../stores/intents'
 import { useNoticesStore } from '../stores/notices'
+import { usePluginsStore } from '../stores/plugins'
 import { useSettingsStore } from '../stores/settings'
 import { formatBytes } from '../utils/format'
 import { formatTime } from '../utils/locale-format'
@@ -17,11 +18,30 @@ export function useHomePage() {
   const settings = useSettingsStore()
   const askBeforeCancel = computed(() => settings.value('transfers.confirmCancel') !== false)
   const intentsStore = useIntentsStore()
+  const plugins = usePluginsStore()
   const { received, transfers } = storeToRefs(intentsStore)
-  const intents = computed(() => [...intentsStore.intents].sort((a, b) => taskPriority(a) - taskPriority(b)))
+  const taskGroups = computed(() => {
+    const attention: IntentSnapshot[] = []
+    const ongoing: IntentSnapshot[] = []
+    const history: IntentSnapshot[] = []
+    for (const intent of [...intentsStore.intents].sort((a, b) => b.startedAtMs - a.startedAtMs)) {
+      if (needsAttention(intent))
+        attention.push(intent)
+      else if (canDecline(intent))
+        ongoing.push(intent)
+      else
+        history.push(intent)
+    }
+    return { attention, ongoing, history }
+  })
+  watch(() => !plugins.hasSnapshot && intentsStore.intents.some(intent => intent.pluginId), (needsNames) => {
+    if (needsNames)
+      void plugins.read(kernel)
+  }, { immediate: true })
   const error = ref<IpcError>()
   const loaded = ref(false)
-  const hasActivity = computed(() => !!(intents.value.length || transfers.value.length || received.value.length))
+  const hasActivity = computed(() => !!(intentsStore.intents.length || transfers.value.length || received.value.length))
+  const canFindDevices = computed(() => !!devices.identity && !devices.paired.length)
   function reportReadFailure(command: string, failure: IpcError): void {
     const actions = failure.actions ?? []
     error.value = failure.retryable && !actions.some(action => action.kind === 'retry')
@@ -121,12 +141,18 @@ export function useHomePage() {
       'cancelled'
     ].includes(intent.state)
   }
-  function taskPriority(intent: IntentSnapshot): number {
-    if (intent.state === 'choosing' || intent.state === 'confirming')
-      return 0
-    return canDecline(intent)
-      ? 1
-      : 2
+  function needsAttention(intent: IntentSnapshot): boolean {
+    return !!intent.retry?.gaveUp || [
+      'choosing',
+      'confirming',
+      'failed',
+      'noHandler',
+      'timedOut',
+      'refused'
+    ].includes(intent.state)
+  }
+  function pluginTitle(pluginId: string): string {
+    return plugins.plugin(pluginId)?.title || pluginId
   }
   function deviceName(deviceId: string): string {
     return devices.byId.get(deviceId)?.displayName ?? deviceId
@@ -173,6 +199,7 @@ export function useHomePage() {
     error,
     loaded,
     hasActivity,
+    canFindDevices,
     received,
     cancelling,
     percentOf,
@@ -186,11 +213,12 @@ export function useHomePage() {
     decline,
     canDecline,
     deviceName,
+    pluginTitle,
     intentStateLabel,
     intentStateColor,
     retryLabel,
     intentError,
-    intents,
+    taskGroups,
     transfers
   }
 }
