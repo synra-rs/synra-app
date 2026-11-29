@@ -73,6 +73,9 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Check Tauri API versions
+        run: pnpm exec esno scripts/check-tauri-versions.ts
+
       # ★ Vitest is `environment: 'node'` **by default**, and four files opt into `jsdom` for a mounted page — so "test"
       # here means the pure modules plus those four, not every page rendered. The list is in `src/pages/*.mount.test.ts`.
       - name: Test

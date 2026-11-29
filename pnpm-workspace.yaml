@@ -15,7 +15,6 @@ minimumReleaseAgeExclude:
   - pinia
   - '@eslint/config-array@0.23.7'
   - eslint@10.16.0
-  - '@tauri-apps/api@2.13.0'
   - '@tauri-apps/cli-darwin-arm64@2.13.0'
   - '@tauri-apps/cli-darwin-x64@2.13.0'
   - '@tauri-apps/cli-linux-arm-gnueabihf@2.13.0'
@@ -46,7 +45,7 @@ overrides:
   '@synra/testkit': link:../synra-js/packages/testkit
   '@synra/theme': link:../synra-js/packages/theme
   # Keep the app and its plugins on the API minor supported by the Rust shell.
-  '@tauri-apps/api': ~2.13.0
+  '@tauri-apps/api': ~2.12.5
 
 # `esbuild` ships a native binary built by a postinstall script, and `vitest` does not run without it. pnpm 10 refuses
 # to run a dependency's install scripts unless it is named here, which is a supply-chain default worth keeping.

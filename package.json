@@ -33,7 +33,7 @@
     "@iconify-json/carbon": "^1.2.30",
     "@synra/testkit": "workspace:*",
     "@synra/theme": "workspace:*",
-    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^26.6.11",
     "@unocss/eslint-plugin": "^66.13.0",
