@@ -15,7 +15,6 @@
 import type { TauriApi } from '@/ipc/tauri'
 
 import { describe, expect, it, vi } from 'vitest'
-import { FakeKernel } from '@/ipc/fake-kernel'
 import { hasTauriInternals, TauriKernel } from '@/ipc/tauri'
 
 /** A page the way Tauri leaves it: the low-level IPC injected, the ergonomic globals not. */
@@ -91,7 +90,10 @@ describe('the bridge the interface actually gets', () => {
   it('is the Tauri one in a shell and the fake one in a browser', async () => {
     const { bridgeFor } = await import('@/app/kernel')
     expect(bridgeFor(aTauriPage())).toBeInstanceOf(TauriKernel)
-    expect(bridgeFor(aBrowserPage())).toBeInstanceOf(FakeKernel)
+    const preview = bridgeFor(aBrowserPage())
+    expect(await preview.invoke('devices_snapshot')).toMatchObject({
+      identity: { displayName: 'This device' }
+    })
   })
 })
 

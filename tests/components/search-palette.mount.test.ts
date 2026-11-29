@@ -47,6 +47,7 @@ describe('the search box', () => {
   })
 
   it('says so when nothing matches', async () => {
+    usePluginsStore().applySnapshot([])
     const { wrapper } = mountPalette()
     await open(wrapper)
 
@@ -168,6 +169,7 @@ describe('the search box', () => {
   })
 
   it('shows what it searches only while the box is empty', async () => {
+    usePluginsStore().applySnapshot([])
     const { wrapper } = mountPalette()
     await open(wrapper)
 

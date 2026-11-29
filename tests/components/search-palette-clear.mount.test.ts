@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
-import { field, messages, mountPalette, open, options, type } from './search-palette.testkit'
+import { field, messages, mountPalette, open, options, type, usePluginsStore } from './search-palette.testkit'
 
 it.each([true, false])('clears the query without dismissing search when narrow=%s', async (narrow) => {
   const matchMedia = window.matchMedia
@@ -10,6 +10,7 @@ it.each([true, false])('clears the query without dismissing search when narrow=%
     matches: narrow && query.includes('pointer: coarse')
   }))
   try {
+    usePluginsStore().applySnapshot([])
     const { wrapper } = mountPalette()
     const clear = () => document.querySelector<HTMLButtonElement>(`button[aria-label="${messages.search.clear}"]`)
     await open(wrapper)

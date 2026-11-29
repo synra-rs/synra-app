@@ -20,19 +20,28 @@
  * real rather than aspirational.
  */
 
+import type { Bridge } from '../ipc/client'
 import { KernelClient } from '../ipc/client'
-import { FakeKernel } from '../ipc/fake-kernel'
 import { hasTauriInternals, TauriKernel } from '../ipc/tauri'
+
+function previewBridge(): Bridge {
+  let loading: Promise<Bridge> | undefined
+  const load = (): Promise<Bridge> => loading ??= import('../ipc/fake-kernel').then(({ FakeKernel }) => new FakeKernel())
+  return {
+    invoke: async (command, args) => (await load()).invoke(command, args),
+    listen: async (event, handler) => (await load()).listen(event, handler)
+  }
+}
 
 /**
  * The bridge this process can actually use.
  *
  * Takes the candidate rather than reading the global, so a test can ask for both answers without touching `window`.
  */
-export function bridgeFor(candidate: unknown = globalThis) {
+export function bridgeFor(candidate: unknown = globalThis): Bridge {
   return hasTauriInternals(candidate)
     ? new TauriKernel()
-    : new FakeKernel()
+    : previewBridge()
 }
 
 /** The one client the whole interface shares. */
