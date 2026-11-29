@@ -120,7 +120,15 @@ it.each(['en', 'zh-CN'] as const)('offers registry settings in %s for an unconfi
   await view.get('input').setValue('reader')
   await click(view, messages.plugins.catalog.action)
   await click(view, messages.actions.openSettings)
-  expect(router.currentRoute.value.query.category).toBe('plugins')
+  expect(router.currentRoute.value.query).toEqual({ category: 'plugins', from: 'discover', q: 'reader' })
+})
+it('offers setup before submitting when the current configuration has no registry', async () => {
+  useSettingsStore().applySnapshot({ values: {}, overridden: [] })
+  const { discover: view } = await discover()
+  await view.get('input').setValue('reader')
+  await view.get('input').trigger('keydown', { key: 'Enter' })
+  expect(view.text()).toContain(messages.plugins.workflow.registryMissing)
+  expect(mocks.call.mock.calls.some(([name]) => name === 'plugins_catalog_search')).toBe(false)
 })
 it('offers a real preview by ID when the configured source has no search endpoint', async () => {
   answer({

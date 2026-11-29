@@ -7,17 +7,17 @@
             <span class="i-carbon-search text-ink-dim" aria-hidden="true" />
           </template>
         </AInput>
-        <AButton type="primary" :loading="searching" :disabled="!text.trim() || busy" @click="search">
+        <AButton type="primary" :loading="searching" :disabled="!text.trim() || busy || registryMissing" @click="search">
           {{ messages.plugins.catalog.action }}
         </AButton>
       </div>
       <ASelect v-if="results.length" v-model:value="sort" :options="sortOptions" :aria-label="messages.plugins.catalog.sort" class="w-36 self-end" :disabled="busy" />
     </div>
-    <div v-if="state === 'notConfigured'" class="stack gap-2 items-start">
+    <div v-if="registryMissing" class="stack gap-2 items-start">
       <p class="text-base text-ink-dim m-0">
         {{ messages.plugins.workflow.registryMissing }}
       </p>
-      <AButton @click="router.push('/settings?category=plugins')">
+      <AButton @click="openRegistrySettings">
         {{ messages.actions.openSettings }}
       </AButton>
     </div>
@@ -49,7 +49,7 @@
     <p v-if="searched && !results.length && !error && !busy" class="text-base text-ink-dim m-0">
       {{ messages.plugins.catalog.empty }}
     </p>
-    <p v-else-if="!searched && !busy && !error" class="text-base text-ink-dim m-0">
+    <p v-else-if="!searched && !busy && !error && !registryMissing" class="text-base text-ink-dim m-0">
       {{ messages.plugins.catalog.idle }}
     </p>
     <AButton v-if="hasMore" class="self-start" :loading="loadingMore" :disabled="busy" @click="loadMore">
@@ -62,8 +62,8 @@
 <script setup lang="ts">
 import type { InstallReport } from '@synra/protocol'
 import { Button as AButton, Input as AInput, Select as ASelect } from 'ant-design-vue'
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { kernel } from '../../app/kernel'
 import ErrorNotice from '../../components/ErrorNotice.vue'
 import { useCatalog } from '../../features/plugins/catalog'
@@ -73,18 +73,36 @@ import { useSettingsStore } from '../../stores/settings'
 import RegistryInstallDialog from './registry-install-dialog.vue'
 
 const emit = defineEmits<{ installed: [report: InstallReport], details: [id: string] }>()
+const route = useRoute()
 const router = useRouter()
 const store = usePluginsStore()
 const settings = useSettingsStore()
-const { text, sort, results, searched, error, state, hasMore, searching, loadingMore, busy, search, loadMore, retry } = useCatalog(kernel, () => JSON.stringify(settings.value('plugins.registry')))
+const registry = computed(() => settings.value('plugins.registry'))
+const { text, sort, results, searched, error, state, hasMore, searching, loadingMore, busy, search, loadMore, retry } = useCatalog(kernel, () => JSON.stringify(registry.value))
+const registryMissing = computed(() => {
+  const value = registry.value
+  return state.value === 'notConfigured' || (settings.ready && (
+    value === undefined || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && value.length === 0)
+  ))
+})
+watch(() => route.query.q, (value) => {
+  if (typeof value === 'string')
+    text.value = value
+}, { immediate: true })
 const selected = ref('')
 const sortOptions = computed(() => [
   { label: messages.plugins.catalog.byRelevance, value: 'relevance' },
   { label: messages.plugins.catalog.byName, value: 'name' }
 ])
 function submit(event: KeyboardEvent): void {
-  if (!event.isComposing && event.keyCode !== 229)
+  if (!registryMissing.value && !event.isComposing && event.keyCode !== 229)
     void search()
+}
+function openRegistrySettings(): void {
+  void router.push({
+    path: '/settings',
+    query: { category: 'plugins', from: 'discover', q: text.value || undefined }
+  })
 }
 function show(id: string, installed: boolean): void {
   if (store.plugin(id) || installed)

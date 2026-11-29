@@ -73,7 +73,7 @@
       </ul>
     </DetailsButton>
     <ErrorNotice v-if="library.error" :code="library.error.code" :actions="library.error.actions" @retry="library.load" />
-    <PageTabs :active-key="category" :aria-label="messages.plugins.title" data-testid="plugin-category" @change="category = $event">
+    <PageTabs :active-key="category" :aria-label="messages.plugins.title" data-testid="plugin-category" @change="selectCategory">
       <ATabPane key="installed" :tab="messages.plugins.categories.installed" force-render>
         <div class="stack gap-3 min-w-0" data-testid="plugin-installed-view">
           <AInput v-if="store.plugins.length" ref="filterInput" v-model:value="filter" class="sm:max-w-md" :aria-label="messages.plugins.filterPlaceholder" :placeholder="messages.plugins.filterPlaceholder" allow-clear>
@@ -146,7 +146,9 @@ const library = usePluginLibrary(onRemoved)
 const publishers = usePublishers()
 const route = useRoute()
 const router = useRouter()
-const category = ref<string | number>('installed')
+const category = computed(() => route.query.category === 'discover'
+  ? 'discover'
+  : 'installed')
 const filter = ref('')
 const installOpen = ref(false)
 const publishersOpen = ref(false)
@@ -195,6 +197,18 @@ onMounted(() => Promise.all([
   library.load(),
   publishers.read()
 ]))
+
+function selectCategory(value: string | number): void {
+  const query = { ...route.query }
+  if (value === 'discover') {
+    query.category = 'discover'
+  }
+  else {
+    delete query.category
+    delete query.q
+  }
+  void router.replace({ path: route.path, query, hash: route.hash })
+}
 
 function showDetails(id: string, tab = 'overview'): void {
   detailTrigger = document.activeElement instanceof HTMLElement

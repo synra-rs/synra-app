@@ -2,7 +2,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 import { registryFixture } from '../ipc/registry-fixture'
-import { answer, ErrorNotice, IDENTITY, mocks, mountPage, openCategory } from './settings.testkit'
+import { answer, ErrorNotice, IDENTITY, mocks, mountPage, openCategory, testRouter } from './settings.testkit'
 
 it('keeps a corrupt mirror visible instead of silently dropping it from the settings draft', async () => {
   answer({
@@ -52,6 +52,26 @@ it('submits an empty mirror for validation rather than silently deleting it', as
     })
     expect(wrapper.getComponent(ErrorNotice).props('code')).toBe('invalid_argument')
     expect(wrapper.text()).toContain('plugins.registry[1]')
+  }
+  finally { wrapper.unmount() }
+})
+
+it('returns to the discovery query after confirming the registry write', async () => {
+  answer({
+    config_get: { values: {}, overridden: [] },
+    config_set: null,
+    identity_get: IDENTITY
+  })
+  const wrapper = await mountPage('/settings?category=plugins&from=discover&q=article+reader')
+  try {
+    await flushPromises()
+    await wrapper.get('#registry-0').setValue('https://registry.example.com')
+    await wrapper.get('[data-testid="save-registry"]').trigger('click')
+    await flushPromises()
+    expect(testRouter().currentRoute.value).toMatchObject({
+      path: '/plugins',
+      query: { category: 'discover', q: 'article reader' }
+    })
   }
   finally { wrapper.unmount() }
 })

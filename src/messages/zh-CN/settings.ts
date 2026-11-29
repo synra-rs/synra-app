@@ -100,6 +100,7 @@ export const settings = {
   'settings.registry.add': '添加镜像',
   'settings.registry.remove': '移除',
   'settings.registry.save': '保存',
+  'settings.registry.saveAndReturn': '保存并返回发现',
   'settings.updates.title': '插件更新',
   'settings.updates.detail': '每天检查一次。自动更新要求发布者不变，且无新增权限。',
   'settings.updates.policy': '更新策略',

@@ -24,6 +24,7 @@ export const useSettingsStore = defineStore('settings', () => {
   let latestRead = 0
   /** The keys somebody wrote, and their values. */
   const values = ref<Readonly<Record<string, unknown>>>({})
+  const ready = ref(false)
 
   /** Those keys, in the order the kernel listed them — what a "reset" affordance needs. */
   const overridden = ref<readonly string[]>([])
@@ -35,6 +36,7 @@ export const useSettingsStore = defineStore('settings', () => {
     // the narrowing happens here and once.
     values.value = { ...(snapshot.values as Record<string, unknown>) }
     overridden.value = [...snapshot.overridden]
+    ready.value = true
     setLocalePreference(values.value['ui.locale'])
   }
 
@@ -66,6 +68,7 @@ export const useSettingsStore = defineStore('settings', () => {
     applySnapshot,
     overridden,
     read,
+    ready,
     value,
     values
   }

@@ -69,6 +69,10 @@ async function mountPage(path = '/settings') {
     routes: [
       { path: '/settings', component: SettingsPage },
       {
+        path: '/plugins',
+        component: { template: '<p>Plugins</p>' }
+      },
+      {
         path: '/',
         component: { template: '<p>Home</p>' }
       }

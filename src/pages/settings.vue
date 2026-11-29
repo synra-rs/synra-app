@@ -104,7 +104,7 @@
               <div v-for="(url, index) in registryUrls" :key="index" class="row gap-2 min-w-0 items-start">
                 <div class="flex-1 min-w-0">
                   <label :for="`registry-${index}`" class="text-sm text-ink-dim mb-1 block">{{ messages.settings.registry.source(index + 1) }}</label>
-                  <AInput :id="`registry-${index}`" :value="url" :disabled="!configReady || busy.registry || needsRead.registry" :placeholder="messages.settings.registry.placeholder" allow-clear @update:value="(value: string) => updateRegistry(index, value)" @press-enter="(event: KeyboardEvent) => { if (!event.isComposing) saveRegistry() }" />
+                  <AInput :id="`registry-${index}`" :value="url" :disabled="!configReady || busy.registry || needsRead.registry" :placeholder="messages.settings.registry.placeholder" allow-clear @update:value="(value: string) => updateRegistry(index, value)" @press-enter="(event: KeyboardEvent) => { if (!event.isComposing) saveRegistryFromPage() }" />
                 </div>
                 <AButton v-if="registryUrls.length > 1" class="mt-5" :disabled="busy.registry || needsRead.registry" :aria-label="messages.settings.registry.removeSource(index + 1)" @click="registryUrls = registryUrls.filter((_, at) => at !== index)">
                   {{ messages.settings.registry.remove }}
@@ -116,8 +116,8 @@
                 <AButton :disabled="!configReady || busy.registry || needsRead.registry" @click="registryUrls = [...registryUrls, '']">
                   {{ messages.settings.registry.add }}
                 </AButton>
-                <AButton type="primary" data-testid="save-registry" :loading="busy.registry" :disabled="!configReady || !registryDirty || needsRead.registry" @click="saveRegistry">
-                  {{ registryConflict ? messages.settings.edit.overwrite : messages.settings.field.save }}
+                <AButton type="primary" data-testid="save-registry" :loading="busy.registry" :disabled="!configReady || !registryDirty || needsRead.registry" @click="saveRegistryFromPage">
+                  {{ registryConflict ? messages.settings.edit.overwrite : returnsToDiscovery ? messages.settings.registry.saveAndReturn : messages.settings.registry.save }}
                 </AButton>
                 <AButton v-if="registryDirty" :disabled="busy.registry || needsRead.registry" @click="resetRegistry">
                   {{ registryConflict ? messages.settings.edit.loadCurrent : messages.settings.field.cancel }}
@@ -203,6 +203,8 @@
 
 <script setup lang="ts">
 import { Button as AButton, Input as AInput, InputNumber as AInputNumber, Select as ASelect, Switch as ASwitch, TabPane as ATabPane } from 'ant-design-vue'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { localePreference } from '../app/locale'
 import { buildStamp, coreBuildStamp } from '../auto-generated/build-stamp'
 import AppDialog from '../components/AppDialog.vue'
@@ -217,4 +219,19 @@ import { useSettingsPage } from '../composables/use-settings-page'
 import { messages } from '../messages'
 
 const { category, selectCategory, identity, readError, loading, renaming, startRename, cancelRename, checkName, saveName, askCancel, debugConsole, notifyOnReceive, languageOptions, updatePolicyOptions, updatePolicy, saveLanguage, saveUpdatePolicy, updateRegistry, saveRegistry, saveRetention, trusted, removingId, forgetTrusted, launchAtLogin, launchAtLoginUnavailable, saveLaunchAtLogin, pluginDrafts, hasDrafts, closeLeave, confirmLeave, finishLeaveClose, saveAndLeave, load, errors, busy, saved, needsRead, anyBusy, configReady, checkSetting, writeSetting, nameDraft, nameDirty, nameConflict, registryUrls, registryDirty, registryConflict, retentionDays, retentionDirty, retentionConflict, resetName, resetRegistry, resetRetention, leaveVisible } = useSettingsPage()
+const route = useRoute()
+const router = useRouter()
+const returnsToDiscovery = computed(() => route.query.from === 'discover' && registryUrls.value.some(url => url.trim()))
+
+async function saveRegistryFromPage(): Promise<void> {
+  if (!await saveRegistry() || !returnsToDiscovery.value)
+    return
+  const q = typeof route.query.q === 'string'
+    ? route.query.q
+    : undefined
+  await router.replace({
+    path: '/plugins',
+    query: { category: 'discover', q }
+  })
+}
 </script>

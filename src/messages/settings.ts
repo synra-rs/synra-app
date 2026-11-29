@@ -155,7 +155,8 @@ export const settings = {
     placeholder: 'https://registry.example.com',
     add: 'Add mirror',
     remove: 'Remove',
-    save: 'Save'
+    save: 'Save',
+    saveAndReturn: 'Save and return to discovery'
   },
   /** Daily checks and the user's policy for verified updates from trusted publishers. */
   updates: {
