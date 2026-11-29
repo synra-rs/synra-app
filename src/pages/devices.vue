@@ -80,13 +80,13 @@
         <h2 ref="pairedHeading" class="text-base font-medium m-0" tabindex="-1">
           {{ messages.devices.paired }}
         </h2>
-        <DeviceRow v-for="card in devices.paired" :key="card.deviceId" :card="card" @forget="askForget" />
+        <DeviceRow v-for="card in devices.paired" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" @forget="askForget" />
       </section>
       <section v-if="nearby.length" :aria-label="messages.devices.nearby" class="stack gap-0 min-w-0">
         <h2 class="text-base font-medium m-0">
           {{ messages.devices.nearby }}
         </h2>
-        <DeviceRow v-for="card in nearby" :key="card.deviceId" :card="card" @pair="startPair" @forget="askForget" />
+        <DeviceRow v-for="card in nearby" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" @pair="startPair" />
       </section>
       <section v-if="previouslySeen.length" :aria-label="messages.devices.previouslySeen" class="stack gap-0 min-w-0">
         <div class="row-between flex-wrap gap-2">
@@ -97,13 +97,13 @@
             {{ messages.devices.scanAgain }}
           </AButton>
         </div>
-        <DeviceRow v-for="card in previouslySeen" :key="card.deviceId" :card="card" />
+        <DeviceRow v-for="card in previouslySeen" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" />
       </section>
       <section v-if="blocked.length" :aria-label="messages.devices.blockedDevices" class="stack gap-0 min-w-0">
         <h2 class="text-base font-medium m-0">
           {{ messages.devices.blockedDevices }}
         </h2>
-        <DeviceRow v-for="card in blocked" :key="card.deviceId" :card="card" @forget="askForget" />
+        <DeviceRow v-for="card in blocked" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" @forget="askForget" />
       </section>
     </div>
 
@@ -133,6 +133,7 @@
 import type { DeviceCard, IpcError } from '@synra/protocol'
 import { Button as AButton, Empty as AEmpty } from 'ant-design-vue'
 import { computed, nextTick, onScopeDispose, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { kernel } from '../app/kernel'
 import AppDialog from '../components/AppDialog.vue'
 import DetailsButton from '../components/DetailsButton.vue'
@@ -146,12 +147,20 @@ import { useDevicesStore } from '../stores/devices'
 import { usePairingStore } from '../stores/pairing'
 
 const devices = useDevicesStore()
+const route = useRoute()
+const router = useRouter()
+const targetId = computed(() => route.query.device)
 const pairing = usePairingStore()
 const startPair = pairing.start
 const unpaired = computed(() => devices.cards.filter(card => !card.paired && !card.blocked))
 const nearby = computed(() => unpaired.value.filter(card => card.online))
 const previouslySeen = computed(() => unpaired.value.filter(card => !card.online))
 const blocked = computed(() => devices.cards.filter(card => card.blocked))
+function clearTarget(): void {
+  const { device: _device, ...query } = route.query
+  void router.replace({ path: route.path, query, hash: route.hash })
+}
+
 let disposed = false
 const { snapshotError, refreshing, ready, refresh, startingScan, cancellingScan, scanState, scanning, scanReport, scanError, failedCancelId, scanSummary, scan, cancelScan, retryScan } = useDeviceDiscovery()
 const forgetTarget = ref<DeviceCard>()

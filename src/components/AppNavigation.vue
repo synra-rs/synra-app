@@ -7,6 +7,9 @@
     </button>
   </nav>
   <aside v-else class="px-2 py-3 border-e border-line bg-glass flex flex-col min-h-0 min-w-0 overflow-hidden">
+    <div class="px-1 pb-2 flex shrink-0" :class="{ 'justify-center': rail }">
+      <SearchEntryButton :show-label="!rail" />
+    </div>
     <AMenu :aria-label="messages.app.navigation" class="overscroll-contain flex-1 min-h-0 overflow-y-auto [&_.ant-menu-item:focus-visible]:ring-2 [&_.ant-menu-item:focus-visible]:ring-primary-ink [&_.ant-menu-item:focus-visible]:ring-offset-2 [&_.ant-menu-item:focus-visible]:ring-offset-screen" mode="inline" :inline-collapsed="rail" :selected-keys="[route.path]" @click="navigate">
       <AMenuItem v-for="page in PAGES" :key="page.path" :title="page.label">
         <template #icon>
@@ -39,6 +42,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { PAGES } from '../app/router'
 import { messages } from '../messages'
 import { useDevicesStore } from '../stores/devices'
+import SearchEntryButton from './SearchEntryButton.vue'
 
 defineProps<{ rail: boolean, bottom?: boolean }>()
 const route = useRoute()

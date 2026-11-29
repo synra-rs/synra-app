@@ -22,7 +22,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it.each([true, false])('offers the global search button only in the home header when wide=%s', async (wide) => {
+it.each([true, false])('opens search from both home and settings when wide=%s', async (wide) => {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: query.startsWith('(min-width')
       ? wide
@@ -57,7 +57,7 @@ it.each([true, false])('offers the global search button only in the home header 
       {
         path: '/',
         component: PageHeader,
-        props: { title: 'Home', showSearch: true }
+        props: { title: 'Home' }
       },
       {
         path: '/settings',
@@ -80,7 +80,8 @@ it.each([true, false])('offers the global search button only in the home header 
   })
   try {
     await flushPromises()
-    const entry = wrapper.get('main header [data-testid="search-entry"]')
+    const entrySelector = `${wide ? 'aside' : 'main header'} [data-testid="search-entry"]`
+    const entry = wrapper.get(entrySelector)
     expect(entry.attributes('aria-label')).toBe(messages.search.title)
     expect(entry.classes()).toContain('touch-row-action')
     await entry.trigger('click')
@@ -93,7 +94,10 @@ it.each([true, false])('offers the global search button only in the home header 
     expect(document.activeElement).toBe(entry.element)
     wrapper.get('main').element.scrollTo = vi.fn()
     await router.push('/settings')
-    expect(wrapper.find('[data-testid="search-entry"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="search-entry"]')).toHaveLength(1)
+    await wrapper.get(entrySelector).trigger('click')
+    await flushPromises()
+    expect(document.querySelector('.search-palette [role="combobox"]')).not.toBeNull()
   }
   finally {
     wrapper.unmount()

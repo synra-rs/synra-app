@@ -8,6 +8,10 @@
   min-height: calc(var(--synra-control-standard) + 2px);
 }
 
+.search-palette-close.ant-btn {
+  min-height: var(--synra-control-touch);
+}
+
 .search-palette-results {
   display: flex;
   flex: 1;
@@ -21,6 +25,7 @@
 
 <template>
   <AppDialog
+    v-slot="{ isDrawer }"
     :open="visible"
     :title="messages.search.title"
     :show-title="false"
@@ -35,23 +40,28 @@
     @drawer-opened="focusSearch"
   >
     <div class="search-palette-layout stack gap-3">
-      <div class="search-palette-field px-3 border border-line rounded-control bg-raised row shrink-0 gap-2 items-center">
-        <span :class="icons.search" class="text-ink-dim shrink-0" aria-hidden="true" />
-        <AInput
-          :ref="setField"
-          v-model:value="query"
-          type="text"
-          class="flex-1 min-w-0" :bordered="false"
-          :placeholder="messages.search.placeholder"
-          :aria-label="messages.search.placeholder"
-          role="combobox"
-          aria-controls="search-results"
-          :aria-expanded="results.length > 0"
-          :aria-activedescendant="activeId ? optionDomId(activeId) : undefined"
-          @keydown="onKeydown"
-        />
-        <AButton v-if="query" type="text" class="synra-icon-button" :aria-label="messages.search.clear" @mousedown.prevent @click="clearQuery">
-          <span class="i-carbon-close" aria-hidden="true" />
+      <div class="row shrink-0 gap-2">
+        <div class="search-palette-field px-3 border border-line rounded-control bg-raised row flex-1 gap-2 min-w-0 items-center">
+          <span :class="icons.search" class="text-ink-dim shrink-0" aria-hidden="true" />
+          <AInput
+            :ref="setField"
+            v-model:value="query"
+            type="text"
+            class="flex-1 min-w-0" :bordered="false"
+            :placeholder="messages.search.placeholder"
+            :aria-label="messages.search.placeholder"
+            role="combobox"
+            aria-controls="search-results"
+            :aria-expanded="results.length > 0"
+            :aria-activedescendant="activeId ? optionDomId(activeId) : undefined"
+            @keydown="onKeydown"
+          />
+          <AButton v-if="query" type="text" class="synra-icon-button" :aria-label="messages.search.clear" @mousedown.prevent @click="clearQuery">
+            <span class="i-carbon-close" aria-hidden="true" />
+          </AButton>
+        </div>
+        <AButton v-if="isDrawer" type="text" class="search-palette-close shrink-0" :aria-label="messages.search.close" @click="close">
+          {{ messages.search.closeAction }}
         </AButton>
       </div>
       <div ref="resultPane" class="search-palette-results">

@@ -9,6 +9,8 @@ export const search = {
   /** The icon's accessible name, and the dialog's title once it opens. */
   title: 'Search',
   clear: 'Clear search',
+  close: 'Close search',
+  closeAction: 'Close',
   /**
    * ★ The `code` chip after this carries the key itself, so this half has to end where a key would start — "Shortcut"
    *   reads "Shortcut /", and the chip is what makes the slash look pressable rather than grammatical.
@@ -26,7 +28,7 @@ export const search = {
    * What is searched, said once. A person who types a device name and sees only settings needs to know the box is
    * meant for all three rather than that the device is missing.
    */
-  scope: 'Plugins, settings categories and this device.',
+  scope: 'Installed plugins, known devices, settings, and pages.',
   empty: 'Nothing matches that.',
   loadingPlugins: 'Loading installed plugins…',
   pluginsUnavailable: 'Could not load installed plugins.',

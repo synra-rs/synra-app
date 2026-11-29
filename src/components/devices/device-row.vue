@@ -64,20 +64,29 @@
 <script setup lang="ts">
 import type { DeviceCard } from '@synra/protocol'
 import { Button as AButton, Tag as ATag } from 'ant-design-vue'
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { messages } from '../../messages'
 import { formatDateTime } from '../../utils/locale-format'
 import AppDialog from '../AppDialog.vue'
 
-defineProps<{ card: DeviceCard }>()
-const emit = defineEmits<{ forget: [card: DeviceCard], pair: [card: DeviceCard] }>()
+const props = defineProps<{ card: DeviceCard, target?: boolean }>()
+const emit = defineEmits<{ forget: [card: DeviceCard], pair: [card: DeviceCard], dismissTarget: [] }>()
 const detailsOpen = ref(false)
 const detailsButton = ref<InstanceType<typeof AButton>>()
 const { visible: detailsVisible, close: closeDetails, finishClose: finishDetailsClose } = useAnimatedDialog(20, releaseDetails, { requested: detailsOpen })
 
+watch(() => props.target, (target, previous) => {
+  if (target)
+    detailsOpen.value = true
+  else if (previous)
+    closeDetails()
+}, { immediate: true })
+
 async function releaseDetails(): Promise<void> {
   detailsOpen.value = false
+  if (props.target)
+    emit('dismissTarget')
   await nextTick()
   detailsButton.value?.$el.focus()
 }
