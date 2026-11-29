@@ -22,6 +22,8 @@ export const devices = {
   cancelScan: 'Cancel scan',
   paired: 'Paired',
   nearby: 'Nearby devices',
+  previouslySeen: 'Previously seen',
+  scanAgain: 'Scan again',
   blockedDevices: 'Blocked devices',
   details: 'Details',
   detailsFor: (name: string): string => `Show details for ${name}`,

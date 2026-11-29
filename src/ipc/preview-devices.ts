@@ -120,18 +120,21 @@ export class PreviewDevices {
       const elapsedMs = Date.now() - startedAt
       if (this.#scanCancelled || elapsedMs >= totalMs) {
         const cancelled = this.#scanCancelled
+        const device = this.#devices[1]
+        const discovered = !cancelled && device && !device.blocked
+          ? device
+          : undefined
         this.#stopScan()
         this.emit('scanUpdated', {
           scanId,
           elapsedMs,
           totalMs,
-          found: cancelled ? 0 : 1
+          found: discovered ? 1 : 0
         })
-        if (!cancelled) {
-          this.emit('deviceCardUpdated', {
-            ...DEVICES[1]!,
-            lastSeenMs: Date.now()
-          })
+        if (discovered) {
+          discovered.online = true
+          discovered.lastSeenMs = Date.now()
+          this.emit('deviceCardUpdated', { ...discovered })
         }
         return
       }

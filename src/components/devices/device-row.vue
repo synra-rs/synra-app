@@ -14,7 +14,7 @@
         </div>
       </div>
       <div class="row shrink-0 gap-2 justify-end">
-        <AButton v-if="!card.paired && !card.blocked" size="small" type="primary" class="touch-row-action" :aria-label="messages.devices.pairingWith(card.displayName)" @click="emit('pair', card)">
+        <AButton v-if="card.online && !card.paired && !card.blocked" size="small" type="primary" class="touch-row-action" :aria-label="messages.devices.pairingWith(card.displayName)" @click="emit('pair', card)">
           {{ messages.devices.pairing }}
         </AButton>
         <AButton ref="detailsButton" size="small" type="text" class="touch-row-action" :aria-label="messages.devices.detailsFor(card.displayName)" aria-haspopup="dialog" @click="detailsOpen = true">

@@ -12,6 +12,8 @@ export const devices = {
   'devices.emptyAction': '扫描设备',
   'devices.cancelScan': '取消扫描',
   'devices.nearby': '附近设备',
+  'devices.previouslySeen': '此前发现',
+  'devices.scanAgain': '重新扫描',
   'devices.blockedDevices': '已阻止设备',
   'devices.details': '详情',
   'devices.detailsFor': name => `展开${name}的详情`,

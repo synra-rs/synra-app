@@ -88,6 +88,17 @@
         </h2>
         <DeviceRow v-for="card in nearby" :key="card.deviceId" :card="card" @pair="startPair" @forget="askForget" />
       </section>
+      <section v-if="previouslySeen.length" :aria-label="messages.devices.previouslySeen" class="stack gap-0 min-w-0">
+        <div class="row-between flex-wrap gap-2">
+          <h2 class="text-base font-medium m-0">
+            {{ messages.devices.previouslySeen }}
+          </h2>
+          <AButton type="text" size="small" class="touch-row-action" :disabled="scanning" @click="scan">
+            {{ messages.devices.scanAgain }}
+          </AButton>
+        </div>
+        <DeviceRow v-for="card in previouslySeen" :key="card.deviceId" :card="card" />
+      </section>
       <section v-if="blocked.length" :aria-label="messages.devices.blockedDevices" class="stack gap-0 min-w-0">
         <h2 class="text-base font-medium m-0">
           {{ messages.devices.blockedDevices }}
@@ -137,7 +148,9 @@ import { usePairingStore } from '../stores/pairing'
 const devices = useDevicesStore()
 const pairing = usePairingStore()
 const startPair = pairing.start
-const nearby = computed(() => devices.cards.filter(card => !card.paired && !card.blocked))
+const unpaired = computed(() => devices.cards.filter(card => !card.paired && !card.blocked))
+const nearby = computed(() => unpaired.value.filter(card => card.online))
+const previouslySeen = computed(() => unpaired.value.filter(card => !card.online))
 const blocked = computed(() => devices.cards.filter(card => card.blocked))
 let disposed = false
 const { snapshotError, refreshing, ready, refresh, startingScan, cancellingScan, scanState, scanning, scanReport, scanError, failedCancelId, scanSummary, scan, cancelScan, retryScan } = useDeviceDiscovery()
