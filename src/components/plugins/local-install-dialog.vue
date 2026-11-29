@@ -18,8 +18,8 @@
       </div>
       <ErrorNotice v-if="error" :code="error.code" :detail="error.detail" :actions="error.actions?.filter(action => action.kind !== 'retry')" />
     </div>
-    <template #footer="{ isDrawer }">
-      <AButton v-if="!isDrawer" :disabled="installing || choosing" @click="close">
+    <template #footer>
+      <AButton :disabled="installing || choosing" @click="close">
         {{ messages.plugins.workflow.cancel }}
       </AButton>
       <AButton type="primary" :loading="installing" :disabled="!path.trim() || choosing" data-testid="install-submit" @click="install">

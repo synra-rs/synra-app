@@ -75,7 +75,17 @@
   gap: 0.5rem;
 }
 
-body:has(.app-details-drawer.ant-drawer-open, .app-details-drawer .ant-drawer-content-wrapper[class*="-leave-active"]) .debug-bubble {
+@media (any-pointer: coarse) {
+  .app-bottom-sheet .ant-drawer-footer .ant-btn {
+    min-height: var(--synra-control-touch);
+  }
+}
+
+body:has(
+  .app-drawer.ant-drawer-open,
+  .app-drawer .ant-drawer-content-wrapper[class*="-leave-active"],
+  .app-dialog-modal:not([inert])
+) .debug-bubble {
   visibility: hidden;
 }
 </style>

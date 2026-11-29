@@ -25,15 +25,15 @@
         </p>
       </div>
       <ErrorNotice v-if="error" :code="error.code" :detail="error.detail" :actions="error.actions?.filter(action => action.kind !== 'retry')" />
-      <div class="row gap-2 justify-end">
-        <AButton danger :disabled="busy" @click="reject">
-          {{ messages.plugins.workflow.rejectInstall }}
-        </AButton>
-        <AButton type="primary" :loading="busy" @click="accept">
-          {{ messages.plugins.workflow.acceptInstall }}
-        </AButton>
-      </div>
     </div>
+    <template #footer>
+      <AButton danger :disabled="busy" @click="reject">
+        {{ messages.plugins.workflow.rejectInstall }}
+      </AButton>
+      <AButton type="primary" :loading="busy" @click="accept">
+        {{ messages.plugins.workflow.acceptInstall }}
+      </AButton>
+    </template>
   </AppDialog>
 </template>
 

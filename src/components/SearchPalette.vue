@@ -1,8 +1,4 @@
 <style>
-body:has(.search-palette.ant-drawer-open, .search-palette .ant-drawer-content-wrapper[class*="-leave-active"]) .debug-bubble {
-  visibility: hidden;
-}
-
 .search-palette .ant-drawer-body > div,
 .search-palette-layout {
   height: 100%;

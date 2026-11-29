@@ -6,7 +6,7 @@ import { finishDialogExit } from '../../components/dialog-motion.testkit'
 import { answer, card, click, ErrorNotice, LocalInstallDialog, messages, mocks, mountPage, PluginInstallConsent } from './workflow.testkit'
 
 describe('local installation', () => {
-  it('keeps install actions in the mobile drawer and dismisses it from the mask', async () => {
+  it('keeps install and cancel actions in the mobile drawer', async () => {
     const { wrapper } = await mountPage()
     const matchMedia = window.matchMedia
     const mock = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
@@ -19,10 +19,9 @@ describe('local installation', () => {
       expect(dialog.getComponent(Drawer).props('placement')).toBe('bottom')
       const sheet = document.querySelector('.ant-drawer-open')!
       expect(sheet.querySelector('.ant-drawer-close')).toBeNull()
-      expect(sheet.querySelector('.ant-drawer-footer')?.textContent).not.toContain(messages.plugins.workflow.cancel)
+      expect(sheet.querySelector('.ant-drawer-footer')?.textContent).toContain(messages.plugins.workflow.cancel)
       expect(sheet.querySelector('[data-testid="install-submit"]')).not.toBeNull()
-      sheet.querySelector<HTMLElement>('.ant-drawer-mask')!.click()
-      await flushPromises()
+      await click(dialog, messages.plugins.workflow.cancel)
       await finishDialogExit(dialog)
       expect(wrapper.findComponent(LocalInstallDialog).exists()).toBe(false)
     }
