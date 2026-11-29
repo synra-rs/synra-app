@@ -53,18 +53,29 @@ describe('the plugin workspace', () => {
     expect(row.getComponent(ErrorNotice).props('code')).toBe('unavailable')
     expect(row.getComponent(Switch).props('checked')).toBe(true)
   })
-  it('opens only plugins that declare an interface', async () => {
+  it('opens only enabled plugins that have a usable interface', async () => {
     answer({
       plugin_ui_open: null,
       plugins_list: [
         card(),
-        card({ pluginId: '@acme/headless', title: 'Headless', hasUi: false })
+        card({ pluginId: '@acme/headless', title: 'Headless', hasUi: false }),
+        card({
+          pluginId: '@acme/disabled',
+          title: 'Disabled',
+          enabled: false,
+          state: 'disabled'
+        }),
+        card({ pluginId: '@acme/unconfirmed', title: 'Unconfirmed', state: 'awaiting_consent' })
       ]
     })
     const { wrapper } = await mountPage()
     await click(wrapper.getComponent(PluginRow), messages.plugins.openAction)
     expect(mocks.call).toHaveBeenCalledWith('plugin_ui_open', { pluginId: '@acme/reader' })
-    expect(wrapper.findAllComponents(PluginRow)[1]!.text()).not.toContain(messages.plugins.openAction)
+    const [, headless, disabled, unconfirmed] = wrapper.findAllComponents(PluginRow)
+    for (const row of [headless, disabled, unconfirmed])
+      expect(row!.find(`button[aria-label="${messages.plugins.openLabel(row!.props('plugin').title)}"]`).exists()).toBe(false)
+    expect(disabled!.findComponent(Switch).exists()).toBe(true)
+    expect(unconfirmed!.findComponent(Switch).exists()).toBe(false)
   })
   it('draws updates delivered by events without background update checks', async () => {
     await mountPage('/plugins?plugin=%40acme%2Freader')
