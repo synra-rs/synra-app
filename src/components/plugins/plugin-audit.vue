@@ -17,16 +17,13 @@
           <span class="text-ink-dim">{{ formatTime(entry.atMs) }}</span>
         </div>
         <span v-if="!entry.allowed && entry.reason" class="text-ink-dim font-mono break-all">{{ entry.reason }}</span>
-        <details>
-          <summary class="text-ink-dim py-3 min-h-11 cursor-pointer">
-            {{ messages.plugins.audit.details }}
-          </summary>
+        <DetailsButton :title="messages.plugins.audit.details" :priority="25">
           <div class="text-ink-dim pt-1 stack gap-1 min-w-0">
             <time :datetime="new Date(entry.atMs).toISOString()" class="break-all">{{ new Date(entry.atMs).toISOString() }}</time>
             <span v-if="entry.elapsedMs !== undefined">{{ messages.plugins.audit.elapsed(entry.elapsedMs) }}</span>
             <span v-if="entry.traceId" class="font-mono break-all">{{ messages.plugins.audit.trace }} {{ entry.traceId }}</span>
           </div>
-        </details>
+        </DetailsButton>
       </li>
     </ul>
     <p v-else-if="rows !== undefined && !loading && !error" class="text-sm text-ink-dim m-0">
@@ -40,19 +37,20 @@
         {{ messages.plugins.audit.clear }}
       </AButton>
     </div>
-    <div v-if="confirming" class="p-3 border border-line rounded-surface stack gap-2" role="group" :aria-label="messages.plugins.audit.clear">
+    <AppDialog :open="confirmVisible" :title="messages.plugins.audit.clear" :closable="!clearing" :mask-closable="!clearing" :keyboard="!clearing" @cancel="cancelClear">
       <p class="text-sm m-0">
         {{ messages.plugins.audit.clearDetail }}
       </p>
-      <div class="row gap-2">
-        <AButton ref="cancelButton" size="small" :disabled="clearing" @click="cancelClear">
+      <ErrorNotice v-if="error" :code="error.code" :actions="error.actions" @retry="retryAudit" />
+      <template #footer="{ isDrawer }">
+        <AButton v-if="!isDrawer" ref="cancelButton" size="small" :disabled="clearing" @click="cancelClear">
           {{ messages.plugins.audit.cancel }}
         </AButton>
         <AButton size="small" danger :loading="clearing" @click="confirmClear">
           {{ messages.plugins.audit.confirmClear }}
         </AButton>
-      </div>
-    </div>
+      </template>
+    </AppDialog>
   </section>
 </template>
 
@@ -60,14 +58,18 @@
 import { Button as AButton } from 'ant-design-vue'
 import { nextTick, ref, toRef, watch } from 'vue'
 import { kernel } from '../../app/kernel'
-import ErrorNotice from '../../components/ErrorNotice.vue'
 import { usePluginAudit } from '../../features/plugins/audit-state'
 import { messages } from '../../messages'
+import { useDialogVisibility } from '../../stores/dialogs'
 import { formatTime } from '../../utils/locale-format'
+import AppDialog from '../AppDialog.vue'
+import DetailsButton from '../DetailsButton.vue'
+import ErrorNotice from '../ErrorNotice.vue'
 
 const props = defineProps<{ pluginId: string, active: boolean }>()
 const { rows, done, error, busy, loading, clearing, setExpanded, loadMore, clear, retry, retryOperation } = usePluginAudit(kernel, toRef(props, 'pluginId'), toRef(props, 'active'))
 const confirming = ref(false)
+const confirmVisible = useDialogVisibility(confirming, 60, cancelClear)
 const summary = ref<HTMLElement>()
 const clearButton = ref<{ $el: HTMLButtonElement }>()
 const cancelButton = ref<{ $el: HTMLButtonElement }>()
@@ -88,6 +90,8 @@ async function askClear(): Promise<void> {
 }
 
 async function cancelClear(): Promise<void> {
+  if (clearing.value)
+    return
   confirming.value = false
   await nextTick()
   clearButton.value?.$el.focus()

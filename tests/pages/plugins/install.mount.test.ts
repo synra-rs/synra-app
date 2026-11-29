@@ -1,10 +1,36 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
-import { Input } from 'ant-design-vue'
-import { describe, expect, it } from 'vitest'
+import { Drawer, Input } from 'ant-design-vue'
+import { describe, expect, it, vi } from 'vitest'
+import { finishDialogExit } from '../../components/dialog-motion.testkit'
 import { answer, card, click, ErrorNotice, LocalInstallDialog, messages, mocks, mountPage, PluginInstallConsent } from './workflow.testkit'
 
 describe('local installation', () => {
+  it('keeps install actions in the mobile drawer and dismisses it from the mask', async () => {
+    const { wrapper } = await mountPage()
+    const matchMedia = window.matchMedia
+    const mock = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      ...matchMedia(query),
+      matches: query.includes('pointer: coarse')
+    }))
+    try {
+      await click(wrapper, messages.plugins.workflow.localInstall)
+      const dialog = wrapper.getComponent(LocalInstallDialog)
+      expect(dialog.getComponent(Drawer).props('placement')).toBe('bottom')
+      const sheet = document.querySelector('.ant-drawer-open')!
+      expect(sheet.querySelector('.ant-drawer-close')).toBeNull()
+      expect(sheet.querySelector('.ant-drawer-footer')?.textContent).not.toContain(messages.plugins.workflow.cancel)
+      expect(sheet.querySelector('[data-testid="install-submit"]')).not.toBeNull()
+      sheet.querySelector<HTMLElement>('.ant-drawer-mask')!.click()
+      await flushPromises()
+      await finishDialogExit(dialog)
+      expect(wrapper.findComponent(LocalInstallDialog).exists()).toBe(false)
+    }
+    finally {
+      mock.mockRestore()
+    }
+  })
+
   it('opens one all-or-nothing permission confirmation after installation', async () => {
     answer({
       plugins_list: [
@@ -29,6 +55,8 @@ describe('local installation', () => {
     const dialog = wrapper.getComponent(LocalInstallDialog)
     await click(dialog, messages.plugins.choosePackage)
     await click(dialog, messages.plugins.installAction)
+    expect(wrapper.findComponent(PluginInstallConsent).exists()).toBe(false)
+    await finishDialogExit(dialog)
     const consent = wrapper.getComponent(PluginInstallConsent)
     expect(document.body.textContent).toContain(messages.plugins.workflow.installConsentTitle)
     expect(document.body.textContent).toContain('log:*')
@@ -58,6 +86,7 @@ describe('local installation', () => {
     const dialog = wrapper.getComponent(LocalInstallDialog)
     await click(dialog, messages.plugins.choosePackage)
     await click(dialog, messages.plugins.installAction)
+    await finishDialogExit(dialog)
     await click(wrapper.getComponent(PluginInstallConsent), messages.plugins.workflow.rejectInstall)
     expect(mocks.call).toHaveBeenCalledWith('plugins_uninstall', { pluginId: '@acme/reader', removeData: false })
   })
@@ -84,6 +113,7 @@ describe('local installation', () => {
     expect(mocks.call).toHaveBeenCalledWith('plugins_install', {
       source: { source: 'path', path: 'D:/plugins/reader.synra' }
     })
+    await finishDialogExit(dialog)
     expect(wrapper.findComponent(LocalInstallDialog).exists()).toBe(false)
     expect(wrapper.findComponent(PluginInstallConsent).exists()).toBe(true)
   })

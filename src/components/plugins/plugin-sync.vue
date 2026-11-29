@@ -2,14 +2,15 @@
   <AButton v-if="!triggerless" ref="trigger" size="small" :loading="busy" :disabled="operations.busy.has(plugin.pluginId)" @click="show">
     {{ messages.plugins.syncAction }}
   </AButton>
-  <AModal
+  <AppDialog
+    v-slot="{ isDrawer }"
     :open="visible"
     :title="messages.plugins.sync.title(plugin.title)"
-    :footer="null"
-    :closable="!sending"
-    :mask-closable="!sending"
-    :keyboard="!sending"
+    closable
+    mask-closable
+    keyboard
     @cancel="close"
+    @closed="finishClose"
   >
     <div class="stack gap-4 min-w-0">
       <p v-if="busy" role="status" class="text-base text-ink-dim m-0">
@@ -48,23 +49,20 @@
           <li v-for="failure in report.failures" :key="failure.deviceId" class="stack gap-1 min-w-0">
             <span class="text-base break-all">{{ deviceName(failure.deviceId) }}</span>
             <ErrorNotice :code="failureOf(failure.error).code" />
-            <details class="text-sm text-ink-dim">
-              <summary class="py-3 min-h-11 cursor-pointer">
-                {{ messages.plugins.sync.failureDetails }}
-              </summary>
+            <DetailsButton :title="messages.plugins.sync.failureDetails" :priority="55">
               <p class="font-mono m-0 break-all">
                 {{ failure.deviceId }}
               </p>
               <pre class="m-0 whitespace-pre-wrap break-all">{{ detailOf(failure.error) }}</pre>
-            </details>
+            </DetailsButton>
           </li>
         </ul>
       </div>
       <div class="row flex-wrap gap-2 justify-end">
-        <AButton ref="closeButton" :disabled="sending" @click="close">
+        <AButton v-if="!isDrawer" ref="closeButton" @click="close">
           {{ messages.plugins.sync.close }}
         </AButton>
-        <AButton :disabled="operations.busy.has(plugin.pluginId)" @click="readPlan">
+        <AButton ref="refreshButton" :disabled="operations.busy.has(plugin.pluginId)" @click="readPlan">
           {{ messages.plugins.sync.refresh }}
         </AButton>
         <AButton v-if="plan && !report" type="primary" :loading="sending" :disabled="!canSend || operations.busy.has(plugin.pluginId)" @click="send">
@@ -72,32 +70,33 @@
         </AButton>
       </div>
     </div>
-  </AModal>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import type { PluginSnapshot, SyncPlanDto, SyncReport } from '@synra/protocol'
 import type { Failure } from '../../features/plugins/actions'
 import type { usePluginOperations } from '../../features/plugins/operations'
-import { Button as AButton, Modal as AModal } from 'ant-design-vue'
+import { Button as AButton } from 'ant-design-vue'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { kernel } from '../../app/kernel'
-import ErrorNotice from '../../components/ErrorNotice.vue'
+import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { planSync, runSync } from '../../features/plugins/actions'
 import { messages } from '../../messages'
-import { useDialogVisibility } from '../../stores/dialogs'
+import AppDialog from '../AppDialog.vue'
+import DetailsButton from '../DetailsButton.vue'
+import ErrorNotice from '../ErrorNotice.vue'
 
 const props = defineProps<{ plugin: PluginSnapshot, operations: ReturnType<typeof usePluginOperations>, triggerless?: boolean }>()
 const opened = ref(false)
-const visible = useDialogVisibility(opened, 50, () => {
-  void close()
-})
+const { visible, close, finishClose } = useAnimatedDialog(50, release, { requested: opened })
 const plan = ref<SyncPlanDto>()
 const report = ref<SyncReport>()
 const error = ref<Failure>()
 const stale = ref(false)
 const trigger = ref<{ $el: HTMLButtonElement }>()
 const closeButton = ref<{ $el: HTMLButtonElement }>()
+const refreshButton = ref<{ $el: HTMLButtonElement }>()
 const sending = computed(() => props.operations.busy.get(props.plugin.pluginId) === 'syncRun')
 const busy = computed(() => sending.value || props.operations.busy.get(props.plugin.pluginId) === 'syncPlan')
 const canSend = computed(() => !stale.value && plan.value?.targets.some(target => target.needsArtifact && target.online))
@@ -105,11 +104,11 @@ let revision = 0
 let alive = true
 
 watch(() => [props.plugin.pluginId, props.plugin.version], () => {
-  if (!sending.value) {
-    revision++
-    plan.value = undefined
-    stale.value = opened.value
-  }
+  revision++
+  plan.value = undefined
+  report.value = undefined
+  error.value = undefined
+  stale.value = opened.value
 })
 onScopeDispose(() => {
   alive = false
@@ -117,18 +116,16 @@ onScopeDispose(() => {
 })
 
 async function show(): Promise<void> {
-  if (props.operations.busy.has(props.plugin.pluginId))
+  if (opened.value || (props.operations.busy.has(props.plugin.pluginId) && !busy.value))
     return
   opened.value = true
   await nextTick()
   closeButton.value?.$el.focus()
-  await readPlan()
+  if (!report.value && !error.value)
+    await readPlan()
 }
 
-async function close(): Promise<void> {
-  if (sending.value)
-    return
-  revision++
+async function release(): Promise<void> {
   opened.value = false
   await nextTick()
   trigger.value?.$el.focus()
@@ -140,7 +137,7 @@ async function readPlan(): Promise<void> {
   const current = ++revision
   error.value = undefined
   const outcome = await props.operations.run(props.plugin.pluginId, 'syncPlan', () => planSync(kernel, props.plugin.pluginId))
-  if (!alive || current !== revision || !opened.value || !outcome)
+  if (!alive || current !== revision || !outcome)
     return
   if (outcome.ok) {
     plan.value = outcome.value
@@ -170,7 +167,8 @@ async function send(): Promise<void> {
     stale.value = true
   }
   await nextTick()
-  closeButton.value?.$el.focus()
+  if (visible.value)
+    (closeButton.value ?? refreshButton.value)?.$el.focus()
 }
 
 function deviceName(id: string): string {

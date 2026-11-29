@@ -4,14 +4,15 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { kernel } from '../../app/kernel'
 import { messages } from '../../messages'
 
-export function useDiagnostics(active: Ref<boolean>) {
-  const openPanels = ref<string[]>([])
+export type DiagnosticPanel = 'device' | 'metrics' | 'probes' | 'logs' | 'crashes' | 'export'
+
+export function useDiagnostics(panel: Ref<DiagnosticPanel | undefined>, panelVisible: Ref<boolean>) {
   const visible = ref(document.visibilityState !== 'hidden')
   const errors = reactive<Partial<Record<'metrics' | 'probes' | 'logs' | 'crashes' | 'export', IpcError | undefined>>>({})
   const metrics = ref<MetricsSnapshot>()
   const metricsAt = ref<number>()
   const refreshing = ref(false)
-  const metricsEnabled = computed(() => active.value && openPanels.value.includes('metrics') && visible.value)
+  const metricsEnabled = computed(() => panelVisible.value && panel.value === 'metrics' && visible.value)
   let generation = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let pendingMetrics = false
@@ -181,17 +182,23 @@ export function useDiagnostics(active: Ref<boolean>) {
   const logLines = ref<readonly string[]>([])
   const logAsked = ref(false)
   const loadingLogs = ref(false)
+  const logsVisible = computed(() => panelVisible.value && panel.value === 'logs')
   let logGeneration = 0
   async function loadLogs(): Promise<void> {
-    if (loadingLogs.value || !active.value || !openPanels.value.includes('logs'))
+    if (loadingLogs.value || !logsVisible.value || disposed)
       return
     loadingLogs.value = true
     errors.logs = undefined
     const ticket = logGeneration
     const answer = await kernel.call<string[]>('diag_logs_tail', { lines: 200 })
     loadingLogs.value = false
-    if (disposed || ticket !== logGeneration)
+    if (disposed)
       return
+    if (ticket !== logGeneration) {
+      if (logsVisible.value)
+        void loadLogs()
+      return
+    }
     if (answer.ok) {
       logLines.value = answer.value
       logAsked.value = true
@@ -200,12 +207,12 @@ export function useDiagnostics(active: Ref<boolean>) {
       errors.logs = answer.error
     }
   }
-  watch(() => active.value && openPanels.value.includes('logs'), (open) => {
+  watch(logsVisible, (open) => {
     logGeneration++
     if (open)
       void loadLogs()
   })
-  watch(() => active.value && openPanels.value.includes('export'), (open) => {
+  watch(() => panel.value === 'export', (open) => {
     if (open && !exporting.value) {
       exportAudit.value = false
       exportDebug.value = false
@@ -223,7 +230,6 @@ export function useDiagnostics(active: Ref<boolean>) {
     document.removeEventListener('visibilitychange', updateVisibility)
   })
   return {
-    openPanels,
     errors,
     metrics,
     metricsAt,

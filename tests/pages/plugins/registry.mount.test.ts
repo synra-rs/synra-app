@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
-import { Segmented } from 'ant-design-vue'
 import { expect, it } from 'vitest'
 import { setLocalePreference } from '@/app/locale'
 import { useSettingsStore } from '@/stores/settings'
@@ -23,8 +22,11 @@ const preview = {
 }
 async function discover() {
   const page = await mountPage()
-  await page.wrapper.getComponent(Segmented).vm.$emit('update:value', 'discover')
+  const tabs = page.wrapper.get('[data-testid="plugin-category"]')
+  const tab = tabs.findAll('[role="tab"]').find(tab => tab.text() === messages.plugins.categories.discover)!
+  await tab.trigger('click')
   await flushPromises()
+  expect(tab.attributes('aria-selected')).toBe('true')
   return {
     ...page,
     discover: page.wrapper.getComponent(RegistryDiscover)
@@ -44,7 +46,7 @@ it('submits registry queries explicitly and opens the result without another id 
   })
   await click(view, messages.plugins.workflow.details)
   expect(mocks.call).toHaveBeenCalledWith('plugins_preview', { pluginId: item.pluginId })
-  expect(document.querySelector('.ant-modal')?.textContent).toContain(item.title)
+  expect(document.querySelector('.ant-drawer-open')?.textContent).toContain(item.title)
 })
 it('discards a pending search when a configuration event changes the registry', async () => {
   const settings = useSettingsStore()
@@ -103,7 +105,7 @@ it('keeps a preview after failed installation and sends only one pending install
   expect(mocks.call.mock.calls.filter(([name]) => name === 'plugins_install')).toHaveLength(1)
   finish({ ok: false, error: registryFixture.network })
   await flushPromises()
-  expect(document.querySelector('.ant-modal')?.textContent).toContain(item.title)
+  expect(document.querySelector('.ant-drawer-open')?.textContent).toContain(item.title)
   expect(dialog.getComponent(ErrorNotice).props('code')).toBe('timeout')
 })
 it.each(['en', 'zh-CN'] as const)('offers registry settings in %s for an unconfigured source', async (locale) => {
@@ -132,7 +134,7 @@ it('offers a real preview by ID when the configured source has no search endpoin
   expect(view.text()).not.toContain(messages.plugins.workflow.registryMissing)
   await click(view, messages.plugins.workflow.previewPluginId)
   expect(mocks.call).toHaveBeenCalledWith('plugins_preview', { pluginId: item.pluginId })
-  expect(document.querySelector('.ant-modal')?.textContent).toContain(item.title)
+  expect(document.querySelector('.ant-drawer-open')?.textContent).toContain(item.title)
 })
 it('shows a malformed mirror as a configuration error with its source position', async () => {
   answer({

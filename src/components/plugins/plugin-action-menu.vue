@@ -1,6 +1,6 @@
 <template>
   <ADropdown :trigger="['click']">
-    <AButton :type="compact ? 'text' : 'default'" :class="{ 'synra-icon-button': compact }" :disabled="disabled" :aria-label="messages.plugins.workflow.more">
+    <AButton :type="compact ? 'text' : 'default'" :class="{ 'synra-icon-button touch-row-action': compact }" :disabled="disabled" :aria-label="messages.plugins.workflow.more">
       <span v-if="!compact">{{ messages.plugins.workflow.more }}</span>
       <span :class="compact ? 'i-carbon-overflow-menu-horizontal' : 'i-carbon-chevron-down'" aria-hidden="true" />
     </AButton>

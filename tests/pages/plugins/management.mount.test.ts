@@ -2,6 +2,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { Checkbox } from 'ant-design-vue'
 import { expect, it } from 'vitest'
+import { finishDialogExit } from '../../components/dialog-motion.testkit'
 import { answer, card, click, clickBody, ErrorNotice, messages, mocks, mountPage, PluginReload, PluginRemoval, usePluginsStore } from './workflow.testkit'
 
 async function removal() {
@@ -50,6 +51,7 @@ it('asks about data and resets the destructive choice after cancellation', async
   expect((dialog.getComponent(Checkbox).get('input').element as HTMLInputElement).checked).toBe(false)
   await dialog.getComponent(Checkbox).get('input').setValue(true)
   await click(dialog, messages.plugins.workflow.cancel)
+  await finishDialogExit(dialog)
   await wrapper.get('[data-testid="plugins-more"]').trigger('click')
   await clickBody(messages.plugins.removeAction, 'menuitem')
   expect((wrapper.getComponent(PluginRemoval).getComponent(Checkbox).get('input').element as HTMLInputElement).checked).toBe(false)
@@ -70,6 +72,7 @@ it('removes the selected plugin and returns to its list with data kept by defaul
   await click(dialog, messages.plugins.removeAction)
   expect(mocks.call).toHaveBeenCalledWith('plugins_uninstall', { pluginId: '@acme/reader', removeData: false })
   expect(usePluginsStore().plugin('@acme/reader')).toBeUndefined()
+  await finishDialogExit(dialog)
   expect(router.currentRoute.value.query.plugin).toBeUndefined()
 })
 it('keeps a failed removal in its confirmation', async () => {

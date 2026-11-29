@@ -8,7 +8,7 @@
 </style>
 
 <template>
-  <section v-if="prompt && visible" ref="panel" class="transfer-prompt ring-warning p-4 overscroll-contain rounded-surface bg-surface stack gap-3 min-w-0 ring-1 shadow-lg fixed z-50 overflow-y-auto" aria-labelledby="transfer-prompt-title" tabindex="-1">
+  <section v-if="prompt" v-show="visible" ref="panel" class="transfer-prompt ring-warning p-4 overscroll-contain rounded-surface bg-surface stack gap-3 min-w-0 ring-1 shadow-lg fixed z-50 overflow-y-auto" aria-labelledby="transfer-prompt-title" tabindex="-1">
     <div class="stack gap-1" role="status" aria-live="polite" aria-atomic="true">
       <h2 id="transfer-prompt-title" class="text-base font-medium m-0">
         {{ messages.transfers.prompt.title }}
@@ -17,10 +17,7 @@
       <span class="text-base font-medium break-words">{{ prompt.peerName }}</span>
       <span class="text-base break-all line-clamp-2">{{ prompt.fileName }}</span>
     </div>
-    <details class="text-sm text-ink-dim">
-      <summary class="synra-choice min-h-8 cursor-pointer">
-        {{ messages.transfers.prompt.details }}
-      </summary>
+    <DetailsButton :key="prompt.transferId" :title="messages.transfers.prompt.details" :priority="85">
       <dl class="m-0 pt-2 stack gap-1">
         <dt>{{ messages.transfers.prompt.fileName }}</dt>
         <dd class="m-0 break-all">
@@ -35,7 +32,7 @@
           {{ prompt.transferId }}
         </dd>
       </dl>
-    </details>
+    </DetailsButton>
     <p class="text-sm text-ink-dim m-0">
       {{ messages.transfers.prompt.detail }}
     </p>
@@ -71,6 +68,7 @@ import { kernel } from '../app/kernel'
 import { messages } from '../messages'
 import { useDialogVisibility } from '../stores/dialogs'
 import { useIntentsStore } from '../stores/intents'
+import DetailsButton from './DetailsButton.vue'
 import ErrorNotice from './ErrorNotice.vue'
 
 const intents = useIntentsStore()

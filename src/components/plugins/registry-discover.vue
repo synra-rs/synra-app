@@ -1,13 +1,17 @@
 <template>
   <section class="stack gap-4 min-w-0" :aria-label="messages.plugins.catalog.title">
-    <div class="flex flex-col gap-2 sm:flex-row">
+    <div class="stack gap-2 sm:flex-row sm:items-center">
       <div class="row flex-1 gap-2 min-w-0">
-        <AInput v-model:value="text" class="flex-1 min-w-0" :aria-label="messages.plugins.catalog.placeholder" :placeholder="messages.plugins.catalog.placeholder" allow-clear @press-enter="submit" />
+        <AInput v-model:value="text" class="flex-1 min-w-0" :aria-label="messages.plugins.catalog.placeholder" :placeholder="messages.plugins.catalog.placeholder" allow-clear @press-enter="submit">
+          <template #prefix>
+            <span class="i-carbon-search text-ink-dim" aria-hidden="true" />
+          </template>
+        </AInput>
         <AButton type="primary" :loading="searching" :disabled="!text.trim() || busy" @click="search">
           {{ messages.plugins.catalog.action }}
         </AButton>
       </div>
-      <ASelect v-model:value="sort" :options="sortOptions" :aria-label="messages.plugins.catalog.sort" class="w-32 self-end" :disabled="busy" />
+      <ASelect v-if="results.length" v-model:value="sort" :options="sortOptions" :aria-label="messages.plugins.catalog.sort" class="w-36 self-end" :disabled="busy" />
     </div>
     <div v-if="state === 'notConfigured'" class="stack gap-2 items-start">
       <p class="text-base text-ink-dim m-0">
@@ -29,16 +33,19 @@
     <p v-if="searching" class="text-base text-ink-dim m-0" role="status">
       {{ messages.plugins.workflow.loading }}
     </p>
-    <article v-for="item in results" :key="item.pluginId" class="py-3 border-b border-line row-between gap-3 min-w-0">
-      <div class="stack gap-1 min-w-0">
-        <span class="text-base font-medium truncate">{{ item.title }}</span>
-        <span v-if="item.description" class="text-base text-ink-dim">{{ item.description }}</span>
-        <span class="text-sm text-ink-dim break-all">{{ item.publisher }} · {{ item.version }} · {{ item.pluginId }}</span>
-      </div>
-      <AButton size="small" @click="show(item.pluginId, item.installed)">
-        {{ store.plugin(item.pluginId) || item.installed ? messages.plugins.categories.installed : messages.plugins.workflow.details }}
-      </AButton>
-    </article>
+    <div v-if="results.length" class="border border-line rounded-surface bg-surface divide-line divide-y">
+      <article v-for="item in results" :key="item.pluginId" class="px-3 py-3 row-between gap-3 min-w-0 sm:px-4">
+        <div class="stack gap-1 min-w-0">
+          <span class="text-base font-medium truncate" :title="item.title">{{ item.title }}</span>
+          <span v-if="item.description" class="text-sm text-ink-dim break-words">{{ item.description }}</span>
+          <span class="text-sm text-ink-dim break-words">{{ item.publisher }} · {{ item.version }}</span>
+          <span class="text-sm text-ink-dim truncate" :title="item.pluginId">{{ item.pluginId }}</span>
+        </div>
+        <AButton size="small" class="touch-row-action shrink-0" @click="show(item.pluginId, item.installed)">
+          {{ store.plugin(item.pluginId) || item.installed ? messages.plugins.categories.installed : messages.plugins.workflow.details }}
+        </AButton>
+      </article>
+    </div>
     <p v-if="searched && !results.length && !error && !busy" class="text-base text-ink-dim m-0">
       {{ messages.plugins.catalog.empty }}
     </p>

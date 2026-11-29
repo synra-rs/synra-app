@@ -1,5 +1,5 @@
 <template>
-  <ADrawer :open="visible" :push="false" width="min(600px, 100vw)" :title="messages.plugins.publishers.title" @close="$emit('close')">
+  <AppDialog :open="visible" :width="600" :title="messages.plugins.publishers.title" @cancel="close" @closed="finishClose">
     <div class="stack gap-4">
       <p class="text-base text-ink-dim m-0">
         {{ messages.plugins.publishers.detail }}
@@ -24,18 +24,18 @@
         <ErrorNotice v-if="model.errors[publisher.publisherId]" :code="model.errors[publisher.publisherId]!.code" :actions="model.errors[publisher.publisherId]!.actions" />
       </div>
     </div>
-  </ADrawer>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import type { Publishers } from '../../features/plugins/publishers'
-import { Button as AButton, Drawer as ADrawer } from 'ant-design-vue'
-import { ref } from 'vue'
-import ErrorNotice from '../../components/ErrorNotice.vue'
+import { Button as AButton } from 'ant-design-vue'
+import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { messages } from '../../messages'
-import { useDialogVisibility } from '../../stores/dialogs'
+import AppDialog from '../AppDialog.vue'
+import ErrorNotice from '../ErrorNotice.vue'
 
 defineProps<{ model: Publishers }>()
 const emit = defineEmits<{ close: [] }>()
-const visible = useDialogVisibility(ref(true), 30, () => emit('close'))
+const { visible, close, finishClose } = useAnimatedDialog(30, () => emit('close'))
 </script>

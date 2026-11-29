@@ -9,7 +9,7 @@ import { formatWireLine, shortPeer } from './wire'
 import { demoWireLines } from './wire-console-demo'
 import { subscribeWireLines } from './wire-stream'
 
-export function useWireConsole(host: Ref<HTMLDivElement | null>, bubble: Ref<HTMLButtonElement | null>, closeButton: Ref<HTMLButtonElement | null>, searchInput: Ref<HTMLInputElement | null>) {
+export function useWireConsole(host: Ref<HTMLDivElement | null>, bubble: Ref<HTMLButtonElement | null>, searchButton: Ref<HTMLButtonElement | null>, searchInput: Ref<HTMLInputElement | null>) {
   const open = ref(false)
   // Explicit diagnostics temporarily suspend workflows without hiding their own entry point.
   const visible = useDialogVisibility(open, 110, () => hide())
@@ -51,7 +51,7 @@ export function useWireConsole(host: Ref<HTMLDivElement | null>, bubble: Ref<HTM
     ...terminalControls
   } = useWireConsoleTerminal({
     host,
-    closeButton,
+    searchButton,
     searchInput,
     visible,
     onMetadata: selectMetadata,
@@ -158,7 +158,7 @@ export function useWireConsole(host: Ref<HTMLDivElement | null>, bubble: Ref<HTM
     await ensureTerminal()
     await fit()
     await nextTick()
-    closeButton.value?.focus()
+    searchButton.value?.focus()
     window.setTimeout(() => {
       void fit()
       if (!didInitialScroll) {
@@ -169,6 +169,7 @@ export function useWireConsole(host: Ref<HTMLDivElement | null>, bubble: Ref<HTM
   }
   function hide() {
     terminalControls.closeSearch(false)
+    clearMetadata()
     open.value = false
     void nextTick(() => bubble.value?.focus())
   }

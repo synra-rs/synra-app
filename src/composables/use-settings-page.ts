@@ -9,48 +9,36 @@ import { useSettingsWrites } from '../features/settings/writes'
 import { messages } from '../messages'
 import { useDevicesStore } from '../stores/devices'
 import { useSettingsStore } from '../stores/settings'
+import { useAnimatedDialog } from './use-animated-dialog'
 
 export function useSettingsPage() {
-  type Category = 'general' | 'security' | 'plugins' | 'diagnostics' | 'about'
-
-  const category = ref<Category>('general')
-  const categories = computed(() => ([
+  const categories = [
     'general',
     'security',
     'plugins',
     'diagnostics',
     'about'
-  ] as const).map(value => ({ value, label: messages.settings.categories[value] })))
+  ] as const
+  type Category = typeof categories[number]
+
+  const category = ref<Category>('general')
   const route = useRoute()
-  const categoryHeading = ref<HTMLElement>()
-  function setCategoryHeading(element: unknown): void {
-    categoryHeading.value = element as HTMLElement | undefined
-  }
-  const diagnosticsVisited = ref(false)
   const router = useRouter()
   watch(() => route.query.category, () => {
-    const asked = categories.value.find(item => item.value === route.query.category)?.value
-    if (!asked)
-      return
-    category.value = asked
-    if (asked === 'diagnostics')
-      diagnosticsVisited.value = true
+    const asked = categories.find(item => item === route.query.category)
+    if (asked)
+      category.value = asked
   }, { immediate: true })
   function selectCategory(value: unknown): void {
-    if (!categories.value.some(item => item.value === value))
+    const next = categories.find(item => item === value)
+    if (!next)
       return
-    category.value = value as Category
+    category.value = next
     if (route.query.category !== undefined) {
       const { category: _category, ...query } = route.query
       void router.replace({ path: route.path, query, hash: route.hash })
     }
   }
-  watch(category, async (value) => {
-    if (value === 'diagnostics')
-      diagnosticsVisited.value = true
-    await nextTick()
-    categoryHeading.value?.focus({ preventScroll: true })
-  })
   const settings = useSettingsStore()
   const devices = useDevicesStore()
   const identity = computed(() => devices.identity)
@@ -186,6 +174,13 @@ export function useSettingsPage() {
   }
   const hasDrafts = computed(() => (renaming.value && (nameDirty.value || needsRead.name)) || pluginPreferences.pluginDrafts.value)
   const leaveOpen = ref(false)
+  const { visible: leaveVisible, close: closeLeave, leave: animateLeave, finishClose: finishLeaveClose } = useAnimatedDialog(60, () => resolveLeave(false), {
+    requested: leaveOpen,
+    canClose: () => !anyBusy.value
+  })
+  function confirmLeave(): void {
+    animateLeave(() => resolveLeave(true))
+  }
   let leaveResolve: ((leave: boolean) => void) | undefined
   function resolveLeave(leave: boolean): void {
     leaveOpen.value = false
@@ -207,20 +202,20 @@ export function useSettingsPage() {
       return
     if (nameConflict.value || pluginPreferences.registryConflict.value || pluginPreferences.retentionConflict.value) {
       category.value = nameConflict.value ? 'general' : 'plugins'
-      resolveLeave(false)
+      closeLeave()
       return
     }
     if (renaming.value && !await saveName()) {
       category.value = 'general'
-      resolveLeave(false)
+      closeLeave()
       return
     }
     if (!await pluginPreferences.saveRegistry() || !await pluginPreferences.saveRetention()) {
       category.value = 'plugins'
-      resolveLeave(false)
+      closeLeave()
       return
     }
-    resolveLeave(true)
+    confirmLeave()
   }
   function beforeUnload(event: BeforeUnloadEvent): void {
     if (hasDrafts.value || anyBusy.value) {
@@ -259,9 +254,6 @@ export function useSettingsPage() {
   })
   return {
     category,
-    categories,
-    setCategoryHeading,
-    diagnosticsVisited,
     selectCategory,
     identity,
     readError,
@@ -284,7 +276,9 @@ export function useSettingsPage() {
     launchAtLoginUnavailable,
     saveLaunchAtLogin,
     hasDrafts,
-    resolveLeave,
+    closeLeave,
+    confirmLeave,
+    finishLeaveClose,
     saveAndLeave,
     load,
     ...writes,
@@ -292,6 +286,6 @@ export function useSettingsPage() {
     nameDirty,
     nameConflict,
     resetName,
-    leaveOpen
+    leaveVisible
   }
 }

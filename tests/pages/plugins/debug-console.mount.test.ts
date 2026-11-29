@@ -6,7 +6,7 @@ import { publishWireLine } from '@/debug/wire-stream'
 import { DebugConsole, terminalState } from './overlay-terminal.testkit'
 import { messages } from './workflow.testkit'
 
-it('returns focus to the wire bubble after the console closes', async () => {
+it('dismisses the console from the mask and returns focus to the wire bubble', async () => {
   const debug = mount(DebugConsole, { attachTo: document.body })
   try {
     const bubble = [
@@ -14,10 +14,10 @@ it('returns focus to the wire bubble after the console closes', async () => {
     ].find(button => button.getAttribute('aria-label') === messages.debug.open)!
     bubble.click()
     await flushPromises()
-    const close = [
-      ...document.querySelectorAll<HTMLButtonElement>('button')
-    ].find(button => button.getAttribute('aria-label') === messages.debug.close)!
-    close.click()
+    const layer = document.querySelector('.debug-layer')!
+    expect(layer.querySelector('.debug-head button')).toBeNull()
+    expect(layer.querySelector('.app-bottom-sheet-handle')).not.toBeNull()
+    layer.querySelector<HTMLElement>('.debug-scrim')!.click()
     await flushPromises()
     expect(document.activeElement).toBe(bubble)
   }
@@ -195,8 +195,10 @@ it('opens correlation details when a metadata line is clicked', async () => {
     expect(link, 'the metadata line is not linked').toBeDefined()
     terminalState.last?.options.linkHandler?.activate(new MouseEvent('click'), `synra-wire:${link}`)
     await flushPromises()
-    expect(document.querySelector('.debug-metadata')?.textContent).toContain('trace-1')
-    expect(document.querySelector('.debug-metadata')?.textContent).toContain('request-1')
+    const drawer = document.querySelector('.ant-drawer-open')
+    expect(drawer?.getAttribute('aria-label')).toBe(messages.debug.metadata)
+    expect(drawer?.textContent).toContain('trace-1')
+    expect(drawer?.textContent).toContain('request-1')
   }
   finally {
     debug.unmount()

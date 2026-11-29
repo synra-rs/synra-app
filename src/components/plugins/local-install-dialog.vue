@@ -1,5 +1,5 @@
 <template>
-  <AModal :open="visible" :width="580" :title="messages.plugins.workflow.localInstall" :footer="null" :closable="!installing && !choosing" :mask-closable="!installing && !choosing" :keyboard="!installing && !choosing" @cancel="$emit('close')">
+  <AppDialog :open="visible" :width="580" :title="messages.plugins.workflow.localInstall" :closable="!installing && !choosing" :mask-closable="!installing && !choosing" :keyboard="!installing && !choosing" @cancel="close" @closed="finishClose">
     <div class="stack gap-4">
       <p class="text-base text-ink-dim m-0">
         {{ messages.plugins.workflow.localHelp }}
@@ -12,48 +12,44 @@
           {{ messages.plugins.chooseDirectory }}
         </AButton>
       </div>
-      <p v-if="path" class="text-base font-mono m-0 break-all">
-        {{ path }}
-      </p>
-      <details>
-        <summary class="synra-choice text-sm text-ink-dim min-h-8 cursor-pointer">
-          {{ messages.plugins.workflow.manualPath }}
-        </summary>
-        <AInput v-model:value="path" class="mt-2" :aria-label="messages.plugins.installPath" :placeholder="messages.plugins.installPath" :disabled="installing || choosing" @keydown="guardCompositionEscape" @press-enter="submit" />
-      </details>
-      <ErrorNotice v-if="error" :code="error.code" :detail="error.detail" :actions="error.actions?.filter(action => action.kind !== 'retry')" />
-      <div class="row gap-2 justify-end">
-        <AButton :disabled="installing || choosing" @click="$emit('close')">
-          {{ messages.plugins.workflow.cancel }}
-        </AButton>
-        <AButton type="primary" :loading="installing" :disabled="!path.trim() || choosing" data-testid="install-submit" @click="install">
-          {{ messages.plugins.installAction }}
-        </AButton>
+      <div class="stack gap-1">
+        <label :for="pathId" class="text-sm text-ink-dim">{{ messages.plugins.workflow.manualPath }}</label>
+        <AInput :id="pathId" v-model:value="path" :placeholder="messages.plugins.installPath" :disabled="installing || choosing" @keydown="guardCompositionEscape" @press-enter="submit" />
       </div>
+      <ErrorNotice v-if="error" :code="error.code" :detail="error.detail" :actions="error.actions?.filter(action => action.kind !== 'retry')" />
     </div>
-  </AModal>
+    <template #footer="{ isDrawer }">
+      <AButton v-if="!isDrawer" :disabled="installing || choosing" @click="close">
+        {{ messages.plugins.workflow.cancel }}
+      </AButton>
+      <AButton type="primary" :loading="installing" :disabled="!path.trim() || choosing" data-testid="install-submit" @click="install">
+        {{ messages.plugins.installAction }}
+      </AButton>
+    </template>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import type { InstallReport } from '@synra/protocol'
 import type { Failure } from '../../features/plugins/actions'
-import { Button as AButton, Input as AInput, Modal as AModal } from 'ant-design-vue'
-import { onScopeDispose, ref } from 'vue'
+import { Button as AButton, Input as AInput } from 'ant-design-vue'
+import { onScopeDispose, ref, useId } from 'vue'
 import { kernel } from '../../app/kernel'
-import ErrorNotice from '../../components/ErrorNotice.vue'
+import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { installFrom } from '../../features/plugins/actions'
 import { messages } from '../../messages'
-import { useDialogVisibility } from '../../stores/dialogs'
 import { guardCompositionEscape, isComposing } from '../../utils/keyboard'
+import AppDialog from '../AppDialog.vue'
+import ErrorNotice from '../ErrorNotice.vue'
 
 const emit = defineEmits<{ close: [], installed: [report: InstallReport] }>()
 const path = ref('')
+const pathId = useId()
 const choosing = ref(false)
 const installing = ref(false)
 const error = ref<Failure>()
-const visible = useDialogVisibility(ref(true), 40, () => {
-  if (!installing.value && !choosing.value)
-    emit('close')
+const { visible, close, leave, finishClose } = useAnimatedDialog(40, () => emit('close'), {
+  canClose: () => !installing.value && !choosing.value
 })
 let alive = true
 onScopeDispose(() => alive = false)
@@ -104,7 +100,7 @@ async function install(): Promise<void> {
     if (!alive)
       return
     if (answer.ok)
-      emit('installed', answer.value)
+      leave(() => emit('installed', answer.value))
     else
       error.value = answer.failure
   }

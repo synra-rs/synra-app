@@ -1,9 +1,9 @@
 <template>
-  <section class="stack gap-3 min-w-0">
-    <h3 class="text-base text-ink-dim font-medium m-0">
+  <section class="stack gap-2 min-w-0">
+    <h3 class="text-sm text-ink-dim font-semibold m-0">
       {{ title }}
     </h3>
-    <div class="stack gap-0 min-w-0 divide-line divide-y">
+    <div class="px-3 border border-line rounded-surface bg-surface stack min-w-0 divide-line divide-y sm:px-4">
       <slot />
     </div>
   </section>

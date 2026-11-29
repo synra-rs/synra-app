@@ -11,7 +11,6 @@ export const crash = {
       ? 'One crash report is from the run that just ended. Plugins may have been left switched off.'
       : `${count} crash reports are from the run that just ended. Plugins may have been left switched off.`,
   showDetails: 'Show details',
-  hideDetails: 'Hide details',
   exportBundle: 'Export diagnostics',
   /**
    * ★ What the bundle holds, said because the file is written for someone else to read. `diag_export` already answers

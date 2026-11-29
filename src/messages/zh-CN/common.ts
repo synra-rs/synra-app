@@ -30,7 +30,6 @@ export const common = {
   'crash.title': 'Synra 上次意外退出。',
   'crash.detail': count => `上次运行留下了 ${count} 份崩溃报告，插件可能已被停用。`,
   'crash.showDetails': '显示详情',
-  'crash.hideDetails': '收起详情',
   'crash.exportBundle': '导出诊断报告',
   'crash.bundleIncluded': sections => `已包含：${sections}`,
   'crash.bundleExcluded': sections => `未包含：${sections}`,

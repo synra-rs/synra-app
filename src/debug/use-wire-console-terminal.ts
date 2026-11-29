@@ -7,7 +7,7 @@ import { messages } from '../messages'
 
 interface WireTerminalOptions {
   host: Ref<HTMLDivElement | null>
-  closeButton: Ref<HTMLButtonElement | null>
+  searchButton: Ref<HTMLButtonElement | null>
   searchInput: Ref<HTMLInputElement | null>
   visible: Readonly<Ref<boolean>>
   onMetadata: (id: string) => void
@@ -15,7 +15,7 @@ interface WireTerminalOptions {
   onReady: () => void
 }
 
-export function useWireConsoleTerminal({ host, closeButton, searchInput, visible, onMetadata, onScroll, onReady }: WireTerminalOptions) {
+export function useWireConsoleTerminal({ host, searchButton, searchInput, visible, onMetadata, onScroll, onReady }: WireTerminalOptions) {
   const terminal = ref<Terminal | null>(null)
   let fitAddon: FitAddon | null = null
   let searchAddon: SearchAddon | null = null
@@ -121,7 +121,7 @@ export function useWireConsoleTerminal({ host, closeButton, searchInput, visible
     searchResult.value = 'idle'
     searchAddon?.clearDecorations()
     if (restoreFocus)
-      void nextTick(() => closeButton.value?.focus())
+      void nextTick(() => searchButton.value?.focus())
   }
   function onSearchKeydown(event: KeyboardEvent): void {
     event.stopPropagation()

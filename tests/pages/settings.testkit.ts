@@ -1,10 +1,12 @@
 import type { VueWrapper } from '@vue/test-utils'
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { localePreference, setLocalePreference } from '@/app/locale'
+import { dismissActiveDialog } from '@/stores/dialogs'
 import { installBrowserApis } from '@/testing/browser'
+import { finishDialogExit } from '../components/dialog-motion.testkit'
 
 const mocks = vi.hoisted(() => ({
   call: vi.fn(),
@@ -82,11 +84,11 @@ async function mountPage(path = '/settings') {
   })
 }
 async function openCategory(wrapper: VueWrapper, category: string): Promise<void> {
-  const select = wrapper.findAllComponents({ name: 'ASelect' }).find(value => value.attributes('data-testid') === 'settings-category')!
-  await select.vm.$emit('change', category)
+  const tabs = wrapper.findAllComponents({ name: 'ATabs' }).find(value => value.attributes('data-testid') === 'settings-category')!
+  await tabs.vm.$emit('change', category)
   await flushPromises()
 }
-it('names every diagnostics panel without the library arrow word', async () => {
+it('names each diagnostics drawer entry', async () => {
   answer({
     config_get: { values: {}, overridden: [] },
     identity_get: IDENTITY
@@ -94,22 +96,33 @@ it('names every diagnostics panel without the library arrow word', async () => {
   const wrapper = await mountPage('/settings?category=diagnostics')
   try {
     await flushPromises()
-    const headers = wrapper.findAll('[data-testid="settings-diagnostics"] .ant-collapse-header')
-    expect(headers.length).toBeGreaterThan(0)
-    for (const header of headers) {
-      for (const image of header.findAll('[role="img"]'))
-        expect(image.attributes('aria-label')).toBeUndefined()
-    }
+    const buttons = wrapper.findAll('[data-testid="settings-diagnostics"] button[aria-haspopup="dialog"]')
+    expect(buttons).toHaveLength(6)
+    expect(buttons.map(button => button.text())).toContain(messages.settings.diagnostics.deviceTitle)
   }
   finally {
     wrapper.unmount()
   }
 })
 async function openDiagnostic(wrapper: VueWrapper, title: string): Promise<void> {
+  const current = document.querySelector('.ant-drawer-open .ant-drawer-title')?.textContent
+  if (current)
+    await closeDiagnostic(wrapper, current)
   await openCategory(wrapper, 'diagnostics')
-  const header = wrapper.findAll('[data-testid="settings-diagnostics"] .ant-collapse-header').find(value => value.text().includes(title))!
-  await header.trigger('click')
+  const button = wrapper.findAll('[data-testid="settings-diagnostics"] button[aria-haspopup="dialog"]').find(value => value.text() === title)!
+  await button.trigger('click')
   await flushPromises()
+}
+async function closeDiagnostic(wrapper: VueWrapper, title: string): Promise<void> {
+  expect(dismissActiveDialog()).toBe(true)
+  await flushPromises()
+  await finishDialogExit(wrapper, title)
+}
+function diagnosticDrawer(): DOMWrapper<HTMLElement> {
+  const body = document.querySelector<HTMLElement>('.ant-drawer-open .ant-drawer-body')
+  if (!body)
+    throw new Error('No active diagnostics drawer')
+  return new DOMWrapper(body)
 }
 beforeEach(() => {
   setLocalePreference('system')
@@ -125,5 +138,5 @@ beforeEach(() => {
   autostart.disable.mockReset()
   autostart.disable.mockResolvedValue(undefined)
 })
-export { afterEach, answer, autostart, beforeEach, createMemoryHistory, createPinia, createRouter, describe, ErrorNotice, expect, flushPromises, IDENTITY, installBrowserApis, it, localePreference, messages, mocks, mount, mountPage, NO_METRICS, openCategory, openDiagnostic, RouterView, setActivePinia, setLocalePreference, SettingsPage, testRouter, vi }
+export { afterEach, answer, autostart, beforeEach, closeDiagnostic, createMemoryHistory, createPinia, createRouter, describe, diagnosticDrawer, ErrorNotice, expect, flushPromises, IDENTITY, installBrowserApis, it, localePreference, messages, mocks, mount, mountPage, NO_METRICS, openCategory, openDiagnostic, RouterView, setActivePinia, setLocalePreference, SettingsPage, testRouter, vi }
 export type { VueWrapper }

@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { answer, IDENTITY, messages, mocks, mountPage, openCategory, openDiagnostic, testRouter } from './settings.testkit'
+import { answer, diagnosticDrawer, IDENTITY, messages, mocks, mountPage, openCategory, openDiagnostic, testRouter } from './settings.testkit'
 
 describe('the settings page', () => {
   it('shows the audit retention and writes a new window', async () => {
@@ -48,16 +48,16 @@ describe('the settings page', () => {
     const boxes = wrapper.findAllComponents({ name: 'ACheckbox' })
     expect(boxes.length, 'the two optional sections are not drawn').toBeGreaterThanOrEqual(2)
     await boxes[0]?.vm.$emit('update:checked', true)
-    const button = wrapper.findAll('button').find(candidate => candidate.text() === messages.settings.diagnostics.export)
+    const button = diagnosticDrawer().findAll('button').find(candidate => candidate.text() === messages.settings.diagnostics.export)
     expect(button, 'the export button is missing').toBeDefined()
     await button?.trigger('click')
     await flushPromises()
     expect(mocks.call).toHaveBeenCalledWith('diag_export', {
       options: { includeAudit: true, includeDebugLogs: false }
     })
-    expect(wrapper.text()).toContain('C:/data/synra-diagnostics.json')
-    expect(wrapper.text()).toContain(messages.settings.diagnostics.included('environment, config'))
-    expect(wrapper.text()).toContain(messages.settings.diagnostics.excluded('audit trail: not requested'))
+    expect(diagnosticDrawer().text()).toContain('C:/data/synra-diagnostics.json')
+    expect(diagnosticDrawer().text()).toContain(messages.settings.diagnostics.included('environment, config'))
+    expect(diagnosticDrawer().text()).toContain(messages.settings.diagnostics.excluded('audit trail: not requested'))
     wrapper.unmount()
   })
   it('dismisses the crash reports that would start the next run in safe mode', async () => {
@@ -69,18 +69,19 @@ describe('the settings page', () => {
     const wrapper = await mountPage()
     await flushPromises()
     await openDiagnostic(wrapper, messages.settings.diagnostics.crashesTitle)
-    const button = wrapper
+    const button = diagnosticDrawer()
       .findAll('button')
       .find(candidate => candidate.text() === messages.settings.diagnostics.dismissCrashes)
     expect(button, 'the dismiss button is missing').toBeDefined()
     await button?.trigger('click')
     await flushPromises()
     expect(mocks.call).not.toHaveBeenCalledWith('diag_crash_dismiss')
-    const confirmation = wrapper.findAllComponents({ name: 'AModal' }).find(value => value.props('open'))!
-    await confirmation.vm.$emit('ok')
+    const confirmation = document.querySelector<HTMLButtonElement>('.ant-modal-footer button.ant-btn-primary')
+    expect(confirmation?.textContent).toBe(messages.settings.diagnostics.dismissCrashes)
+    confirmation?.click()
     await flushPromises()
     expect(mocks.call).toHaveBeenCalledWith('diag_crash_dismiss')
-    expect(wrapper.text()).toContain(messages.settings.diagnostics.dismissed)
+    expect(diagnosticDrawer().text()).toContain(messages.settings.diagnostics.dismissed)
     wrapper.unmount()
   })
   it('shows the crash reports on request, newest first as the kernel answers them', async () => {
@@ -99,15 +100,15 @@ describe('the settings page', () => {
     const wrapper = await mountPage()
     await flushPromises()
     await openDiagnostic(wrapper, messages.settings.diagnostics.crashesTitle)
-    const button = wrapper
+    const button = diagnosticDrawer()
       .findAll('button')
       .find(candidate => candidate.text() === messages.settings.diagnostics.showCrashes)
     expect(button, 'the show button is missing').toBeDefined()
     await button?.trigger('click')
     await flushPromises()
     expect(mocks.call).toHaveBeenCalledWith('diag_crashes')
-    expect(wrapper.text()).toContain('the plugin panicked')
-    expect(wrapper.text()).toContain('src/plugin.rs:42')
+    expect(diagnosticDrawer().text()).toContain('the plugin panicked')
+    expect(diagnosticDrawer().text()).toContain('src/plugin.rs:42')
     wrapper.unmount()
   })
   it('reads the recent log when its section is opened', async () => {
@@ -121,7 +122,7 @@ describe('the settings page', () => {
     expect(mocks.call).not.toHaveBeenCalledWith('diag_logs_tail', expect.anything())
     await openDiagnostic(wrapper, messages.settings.diagnostics.logs)
     expect(mocks.call).toHaveBeenCalledWith('diag_logs_tail', { lines: 200 })
-    expect(wrapper.text()).toContain('synra: discovery bound')
+    expect(diagnosticDrawer().text()).toContain('synra: discovery bound')
     wrapper.unmount()
   })
   it('runs the startup probes on request and shows each result', async () => {
@@ -144,21 +145,21 @@ describe('the settings page', () => {
     await flushPromises()
     await openDiagnostic(wrapper, messages.settings.diagnostics.probesTitle)
     expect(mocks.call).not.toHaveBeenCalledWith('diag_probes')
-    const button = wrapper.findAll('button').find(candidate => candidate.text() === messages.settings.diagnostics.probes)
+    const button = diagnosticDrawer().findAll('button').find(candidate => candidate.text() === messages.settings.diagnostics.probes)
     expect(button, 'the probe button is missing').toBeDefined()
     await button?.trigger('click')
     await flushPromises()
     expect(mocks.call).toHaveBeenCalledWith('diag_probes')
-    expect(wrapper.text()).not.toContain('tcp_port_available')
-    expect(wrapper.text()).toContain(messages.settings.diagnostics.probeStatus('warn'))
-    expect(wrapper.text()).toContain('include this report')
-    expect(wrapper.text()).toContain(messages.settings.diagnostics.probesSummary(1, 1, 0))
+    expect(diagnosticDrawer().text()).not.toContain('tcp_port_available')
+    expect(diagnosticDrawer().text()).toContain(messages.settings.diagnostics.probeStatus('warn'))
+    expect(diagnosticDrawer().text()).toContain('include this report')
+    expect(diagnosticDrawer().text()).toContain(messages.settings.diagnostics.probesSummary(1, 1, 0))
     const filter = wrapper.findAllComponents({ name: 'ACheckbox' }).at(-1)
     expect(filter, 'the only-problems filter is missing').toBeDefined()
     await filter?.vm.$emit('update:checked', false)
     await flushPromises()
-    expect(wrapper.text()).toContain('tcp_port_available')
-    expect(wrapper.text()).toContain('wasm_backend')
+    expect(diagnosticDrawer().text()).toContain('tcp_port_available')
+    expect(diagnosticDrawer().text()).toContain('wasm_backend')
     wrapper.unmount()
   })
   it('shows a probe answer it does not recognise without calling it a failure', async () => {
@@ -174,9 +175,9 @@ describe('the settings page', () => {
     const wrapper = await mountPage()
     await flushPromises()
     await openDiagnostic(wrapper, messages.settings.diagnostics.probesTitle)
-    await wrapper.findAll('button').find(candidate => candidate.text() === messages.settings.diagnostics.probes)?.trigger('click')
+    await diagnosticDrawer().findAll('button').find(candidate => candidate.text() === messages.settings.diagnostics.probes)?.trigger('click')
     await flushPromises()
-    const text = wrapper.text()
+    const text = diagnosticDrawer().text()
     expect(text).toContain(messages.settings.diagnostics.probeStatus('skipped'))
     expect(text).not.toContain(messages.settings.diagnostics.probeStatus('fail'))
     const tag = wrapper.findAllComponents({ name: 'ATag' }).find(candidate => candidate.text() === messages.settings.diagnostics.probeStatus('skipped'))

@@ -1,10 +1,17 @@
 <template>
   <div class="stack gap-5 min-w-0" data-testid="settings-diagnostics">
-    <ACollapse v-model:active-key="openPanels" ghost>
-      <template #expandIcon="panel">
-        <CollapseArrow :panel="panel" />
-      </template>
-      <ACollapse.Panel key="device" :header="`设备信息 · ${deviceDetails[0]?.value ?? ''}`" force-render>
+    <div class="border border-line rounded-surface bg-surface divide-line divide-y">
+      <div v-for="tool in tools" :key="tool.key" class="px-3 row min-h-11 sm:px-4">
+        <AButton type="text" block aria-haspopup="dialog" @click="panel = tool.key">
+          <span class="row-between gap-2 w-full">
+            <span>{{ tool.title }}</span>
+            <span class="i-carbon-chevron-right text-ink-dim" aria-hidden="true" />
+          </span>
+        </AButton>
+      </div>
+    </div>
+    <AppDialog v-if="activeTool" :open="visible" :title="activeTool.title" :width="680" drawer @cancel="closeTool" @closed="finishToolClose">
+      <template v-if="panel === 'device'">
         <div class="text-sm stack gap-2">
           <p class="text-ink-dim m-0">
             {{ messages.settings.diagnostics.deviceDetail }}
@@ -16,8 +23,8 @@
             </AList.Item>
           </AList>
         </div>
-      </ACollapse.Panel>
-      <ACollapse.Panel key="metrics" :header="messages.settings.metrics.title">
+      </template>
+      <template v-else-if="panel === 'metrics'">
         <div class="stack gap-3 min-w-0">
           <div class="row-between flex-wrap gap-2">
             <span class="text-sm text-ink-dim">{{ messages.settings.metrics.detail }}</span>
@@ -49,8 +56,8 @@
             </AList.Item>
           </AList>
         </div>
-      </ACollapse.Panel>
-      <ACollapse.Panel key="probes" :header="messages.settings.diagnostics.probesTitle">
+      </template>
+      <template v-else-if="panel === 'probes'">
         <SettingsFeedback :error="errors.probes" />
         <div class="stack gap-2">
           <p class="text-sm text-ink-dim m-0">
@@ -82,8 +89,8 @@
             </li>
           </ul>
         </div>
-      </ACollapse.Panel>
-      <ACollapse.Panel key="logs" :header="messages.settings.diagnostics.logs">
+      </template>
+      <template v-else-if="panel === 'logs'">
         <div class="stack gap-3">
           <AButton :loading="loadingLogs" @click="loadLogs">
             {{ messages.settings.metrics.refresh }}
@@ -94,8 +101,8 @@
             {{ messages.settings.diagnostics.logsEmpty }}
           </p>
         </div>
-      </ACollapse.Panel>
-      <ACollapse.Panel key="crashes" :header="messages.settings.diagnostics.crashesTitle">
+      </template>
+      <template v-else-if="panel === 'crashes'">
         <SettingsFeedback :error="errors.crashes" />
         <div class="stack gap-2">
           <p class="text-sm text-ink-dim m-0">
@@ -129,8 +136,8 @@
             </li>
           </ul>
         </div>
-      </ACollapse.Panel>
-      <ACollapse.Panel key="export" :header="messages.settings.diagnostics.export">
+      </template>
+      <template v-else-if="panel === 'export'">
         <div class="stack gap-3">
           <p class="text-sm text-ink-dim m-0">
             {{ messages.settings.diagnostics.detail }}
@@ -178,27 +185,56 @@
             </span>
           </div>
         </div>
-      </ACollapse.Panel>
-    </ACollapse>
-    <AModal :open="confirmVisible" :title="messages.settings.diagnostics.dismissCrashes" :ok-text="messages.settings.diagnostics.dismissCrashes" :cancel-text="messages.settings.field.cancel" :confirm-loading="dismissing" :closable="!dismissing" :mask-closable="!dismissing" :keyboard="!dismissing" @ok="dismissCrashes" @cancel="confirmDismiss = false">
+      </template>
+    </AppDialog>
+    <AppDialog :open="confirmVisible" :title="messages.settings.diagnostics.dismissCrashes" :closable="!dismissing" :mask-closable="!dismissing" :keyboard="!dismissing" @cancel="confirmDismiss = false">
       <p>{{ messages.settings.diagnostics.dismissDetail }}</p>
       <SettingsFeedback :error="errors.crashes" />
-    </AModal>
+      <template #footer="{ isDrawer }">
+        <AButton v-if="!isDrawer" :disabled="dismissing" @click="confirmDismiss = false">
+          {{ messages.settings.field.cancel }}
+        </AButton>
+        <AButton type="primary" danger :loading="dismissing" @click="dismissCrashes">
+          {{ messages.settings.diagnostics.dismissCrashes }}
+        </AButton>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Button as AButton, Checkbox as ACheckbox, Collapse as ACollapse, Empty as AEmpty, InputNumber as AInputNumber, List as AList, Modal as AModal, Tag as ATag } from 'ant-design-vue'
-import { computed, toRef } from 'vue'
+import type { DiagnosticPanel } from './use-diagnostics'
+import { Button as AButton, Checkbox as ACheckbox, Empty as AEmpty, InputNumber as AInputNumber, List as AList, Tag as ATag } from 'ant-design-vue'
+import { computed, ref, watch } from 'vue'
+import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { messages } from '../../messages'
 import { useDialogVisibility } from '../../stores/dialogs'
 import { formatDateTime } from '../../utils/locale-format'
-import CollapseArrow from '../CollapseArrow.vue'
+import AppDialog from '../AppDialog.vue'
 import SettingsFeedback from './SettingsFeedback.vue'
 import { useDiagnostics } from './use-diagnostics'
 
 const props = defineProps<{ active: boolean }>()
-const { openPanels, errors, metrics, metricsAt, refreshing, metricsEnabled, loadMetrics, startup, seriesKey, seriesValue, exportAudit, exportDebug, exportLines, exporting, exported, exportDiagnostics, confirmDismiss, crashesDismissed, dismissing, crashes, loadingCrashes, dismissCrashes, showCrashes, probeReport, probing, onlyProblems, probesSummary, visibleProbes, probeColor, runProbes, logLines, logAsked, loadingLogs, loadLogs } = useDiagnostics(toRef(props, 'active'))
+const panel = ref<DiagnosticPanel>()
+const tools = computed<readonly { key: DiagnosticPanel, title: string }[]>(() => [
+  { key: 'device', title: messages.settings.diagnostics.deviceTitle },
+  { key: 'metrics', title: messages.settings.metrics.title },
+  { key: 'probes', title: messages.settings.diagnostics.probesTitle },
+  { key: 'logs', title: messages.settings.diagnostics.logs },
+  { key: 'crashes', title: messages.settings.diagnostics.crashesTitle },
+  { key: 'export', title: messages.settings.diagnostics.export }
+])
+const activeTool = computed(() => tools.value.find(tool => tool.key === panel.value))
+const { visible, close: closeTool, finishClose: finishToolClose } = useAnimatedDialog(20, () => {
+  panel.value = undefined
+}, {
+  requested: computed(() => props.active && panel.value !== undefined)
+})
+const { errors, metrics, metricsAt, refreshing, metricsEnabled, loadMetrics, startup, seriesKey, seriesValue, exportAudit, exportDebug, exportLines, exporting, exported, exportDiagnostics, confirmDismiss, crashesDismissed, dismissing, crashes, loadingCrashes, dismissCrashes, showCrashes, probeReport, probing, onlyProblems, probesSummary, visibleProbes, probeColor, runProbes, logLines, logAsked, loadingLogs, loadLogs } = useDiagnostics(panel, visible)
+watch(() => props.active, (active) => {
+  if (!active)
+    confirmDismiss.value = false
+})
 const deviceDetails = computed(() => {
   const nav = navigator
   const screen = window.screen

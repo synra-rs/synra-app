@@ -28,24 +28,20 @@
       :inert="!visible"
     >
       <div class="debug-scrim" @click="hide" />
-      <section class="debug-sheet" role="dialog" aria-modal="true" :aria-label="words.title">
-        <div class="debug-grip" aria-hidden="true" />
+      <section
+        class="debug-sheet"
+        :class="{ 'debug-sheet-dragging': dragging }"
+        :style="{ '--app-sheet-offset': `${offset}px` }"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="words.title"
+      >
+        <BottomSheetHandle :drag="drag" />
         <header class="debug-head">
           <div class="debug-live" role="status" aria-live="polite">
             <span class="debug-live-dot" aria-hidden="true">●</span>
             <span>LIVE</span>
           </div>
-          <button
-            ref="closeButton"
-            type="button"
-            class="debug-action debug-action-close border-0 bg-transparent"
-            :aria-label="words.close"
-            @click="hide"
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-          </button>
         </header>
         <div class="debug-filters" role="toolbar" :aria-label="words.tools">
           <button
@@ -80,7 +76,7 @@
             :aria-label="words.peer"
             :options="peerOptions"
           />
-          <button type="button" class="debug-filter border-0 bg-transparent" :aria-label="words.search" @click="openSearch">
+          <button ref="searchButton" type="button" class="debug-filter border-0 bg-transparent" :aria-label="words.search" @click="openSearch">
             {{ words.search }}
           </button>
           <div v-if="searchOpen" class="debug-search" role="search">
@@ -132,28 +128,6 @@
             {{ words.empty }}
           </div>
         </div>
-        <section v-if="selectedMetadata" class="debug-metadata" :aria-label="words.metadata">
-          <div class="debug-metadata-head">
-            <strong>{{ words.metadata }}</strong>
-            <button type="button" class="debug-search-button border-0 bg-transparent" :aria-label="words.closeMetadata" @click="clearMetadata">
-              ×
-            </button>
-          </div>
-          <dl class="debug-metadata-grid">
-            <template v-if="selectedMetadata.traceId">
-              <dt>{{ words.traceId }}</dt>
-              <dd>{{ selectedMetadata.traceId }}</dd>
-            </template>
-            <template v-if="selectedMetadata.requestId">
-              <dt>{{ words.requestId }}</dt>
-              <dd>{{ selectedMetadata.requestId }}</dd>
-            </template>
-            <dt>{{ words.peer }}</dt>
-            <dd>{{ selectedMetadata.peer }}</dd>
-            <dt>{{ words.event }}</dt>
-            <dd>{{ selectedMetadata.label }}</dd>
-          </dl>
-        </section>
         <div class="debug-status" role="status" aria-live="polite">
           <span v-if="paused">{{ words.paused }}<template v-if="pausedLines"> · {{ words.newLines(pausedLines) }}</template></span>
           <span v-else-if="unread">{{ words.newLines(unread) }}</span>
@@ -166,21 +140,70 @@
       </section>
     </div>
   </Teleport>
+  <AppDialog v-if="selectedMetadata" :open="metadataVisible" :title="words.metadata" drawer @cancel="closeMetadata" @closed="finishMetadataClose">
+    <dl class="text-sm m-0 gap-x-3 gap-y-2 grid grid-cols-[auto_minmax(0,1fr)]">
+      <template v-if="selectedMetadata.traceId">
+        <dt class="text-ink-dim">
+          {{ words.traceId }}
+        </dt>
+        <dd class="font-mono m-0 break-all">
+          {{ selectedMetadata.traceId }}
+        </dd>
+      </template>
+      <template v-if="selectedMetadata.requestId">
+        <dt class="text-ink-dim">
+          {{ words.requestId }}
+        </dt>
+        <dd class="font-mono m-0 break-all">
+          {{ selectedMetadata.requestId }}
+        </dd>
+      </template>
+      <dt class="text-ink-dim">
+        {{ words.peer }}
+      </dt>
+      <dd class="font-mono m-0 break-all">
+        {{ selectedMetadata.peer }}
+      </dd>
+      <dt class="text-ink-dim">
+        {{ words.event }}
+      </dt>
+      <dd class="font-mono m-0 break-all">
+        {{ selectedMetadata.label }}
+      </dd>
+    </dl>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import { Select as ASelect } from 'ant-design-vue'
-import { useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue'
+import { useAnimatedDialog } from '../composables/use-animated-dialog'
+import { useBottomSheetDrag } from '../composables/use-bottom-sheet-drag'
 import { useWireConsole } from '../debug/use-wire-console'
+import AppDialog from './AppDialog.vue'
+import BottomSheetHandle from './BottomSheetHandle.vue'
 import '../debug/bubble.css'
+import '../debug/toolbar.css'
 import '../debug/console.css'
 import '../debug/terminal.css'
 
 const host = useTemplateRef<HTMLDivElement>('host')
 const bubble = useTemplateRef<HTMLButtonElement>('bubble')
-const closeButton = useTemplateRef<HTMLButtonElement>('closeButton')
+const searchButton = useTemplateRef<HTMLButtonElement>('searchButton')
 const searchField = useTemplateRef<HTMLInputElement>('searchField')
-const { open, visible, paused, pausedLines, atLatest, filter, peerFilter, peerOptions, unread, lineCount, enabled, words, searchOpen, searchQuery, searchResult, selectedMetadata, openSearch, closeSearch, onSearchKeydown, hide, toggle, clear, copy, copyLabel, jumpToLatest, setPaused, searchPrevious, searchNext, clearMetadata } = useWireConsole(host, bubble, closeButton, searchField)
+const { open, visible, paused, pausedLines, atLatest, filter, peerFilter, peerOptions, unread, lineCount, enabled, words, searchOpen, searchQuery, searchResult, selectedMetadata, openSearch, closeSearch, onSearchKeydown, hide, toggle, clear, copy, copyLabel, jumpToLatest, setPaused, searchPrevious, searchNext, clearMetadata } = useWireConsole(host, bubble, searchButton, searchField)
+const drag = useBottomSheetDrag('.debug-sheet', () => visible.value, hide)
+const { dragging, offset, resetDrag, stopTracking } = drag
+watch(visible, (isVisible) => {
+  if (isVisible)
+    resetDrag()
+  else
+    stopTracking()
+})
+onBeforeUnmount(stopTracking)
+const { visible: metadataVisible, close: closeMetadata, finishClose: finishMetadataClose } = useAnimatedDialog(120, clearMetadata, {
+  requested: computed(() => open.value && !!selectedMetadata.value)
+})
 defineExpose({
   hide,
   isVisible: () => visible.value

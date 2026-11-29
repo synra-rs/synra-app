@@ -1,5 +1,5 @@
 <template>
-  <AModal :open="visible" :width="560" :title="messages.plugins.workflow.installConsentTitle" :closable="!busy" :mask-closable="!busy" :keyboard="!busy" :footer="null" @cancel="$emit('close')">
+  <AppDialog :open="visible" :width="560" :title="messages.plugins.workflow.installConsentTitle" :closable="!busy" :mask-closable="!busy" :keyboard="!busy" @cancel="close" @closed="finishClose">
     <div class="stack gap-4">
       <div class="stack gap-1">
         <h3 class="text-lg font-semibold m-0">
@@ -34,22 +34,23 @@
         </AButton>
       </div>
     </div>
-  </AModal>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import type { PluginSnapshot } from '@synra/protocol'
 import type { Failure } from '../../features/plugins/actions'
 import type { PluginLibrary } from '../../features/plugins/library'
-import { Button as AButton, Modal as AModal } from 'ant-design-vue'
+import { Button as AButton } from 'ant-design-vue'
 import { computed, ref } from 'vue'
 import { kernel } from '../../app/kernel'
-import ErrorNotice from '../../components/ErrorNotice.vue'
+import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { decide } from '../../features/plugins/actions'
 import { capabilityPurpose } from '../../features/plugins/capabilities'
 import { messages } from '../../messages'
-import { useDialogVisibility } from '../../stores/dialogs'
 import { usePluginsStore } from '../../stores/plugins'
+import AppDialog from '../AppDialog.vue'
+import ErrorNotice from '../ErrorNotice.vue'
 
 const props = defineProps<{ plugin: PluginSnapshot, library: PluginLibrary }>()
 const emit = defineEmits<{ close: [] }>()
@@ -59,13 +60,13 @@ const capabilities = computed(() => [
 ])
 const busy = computed(() => props.library.operations.busy.has(props.plugin.pluginId))
 const error = ref<Failure>()
-const visible = useDialogVisibility(ref(true), 80, () => {
-  if (!busy.value)
-    emit('close')
+const { visible, close, leave, finishClose } = useAnimatedDialog(80, () => emit('close'), {
+  canClose: () => !busy.value
 })
 
 async function accept(): Promise<void> {
   error.value = undefined
+  const previous = store.plugin(props.plugin.pluginId)
   const answer = await props.library.operations.run(props.plugin.pluginId, 'consent', () => decide(kernel, props.plugin.pluginId, capabilities.value))
   if (!answer)
     return
@@ -73,15 +74,17 @@ async function accept(): Promise<void> {
     error.value = answer.failure
     return
   }
-  store.upsert(answer.value)
-  emit('close')
+  leave(() => {
+    if (store.plugin(props.plugin.pluginId) === previous)
+      store.upsert(answer.value)
+    emit('close')
+  })
 }
 
 async function reject(): Promise<void> {
   error.value = undefined
   const removed = await props.library.remove(props.plugin, false)
-  if (removed) {
-    emit('close')
-  }
+  if (removed)
+    close()
 }
 </script>

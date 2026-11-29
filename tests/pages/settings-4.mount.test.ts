@@ -1,7 +1,8 @@
 import { flushPromises } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { answer, ErrorNotice, IDENTITY, messages, mocks, mountPage, NO_METRICS, openCategory, openDiagnostic, testRouter } from './settings.testkit'
+import { finishDialogExit } from '../components/dialog-motion.testkit'
+import { answer, diagnosticDrawer, ErrorNotice, IDENTITY, messages, mocks, mountPage, NO_METRICS, openCategory, openDiagnostic, testRouter } from './settings.testkit'
 
 describe('the settings page', () => {
   it('keeps a rejected draft in its own section and retries the same edit explicitly', async () => {
@@ -98,6 +99,7 @@ describe('the settings page', () => {
       const modal = wrapper.findAllComponents({ name: 'AModal' }).find(value => value.props('open'))!
       expect(modal.exists()).toBe(true)
       await modal.vm.$emit('cancel')
+      await finishDialogExit(wrapper, messages.settings.edit.leaveTitle)
       await cancelled
       expect(testRouter().currentRoute.value.path).toBe('/settings')
       expect((wrapper.get('#registry-0').element as HTMLInputElement).value).toBe('https://draft.example')
@@ -107,6 +109,8 @@ describe('the settings page', () => {
         ...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')
       ].find(value => value.textContent === messages.settings.edit.discard)!
       button.click()
+      await flushPromises()
+      await finishDialogExit(wrapper, messages.settings.edit.leaveTitle)
       await leaving
       expect(testRouter().currentRoute.value.path).toBe('/')
       expect(mocks.call.mock.calls.some(([command]) => command === 'config_set')).toBe(false)
@@ -131,6 +135,8 @@ describe('the settings page', () => {
         ...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')
       ].find(value => value.textContent === messages.settings.edit.saveAll)!
       button.click()
+      await flushPromises()
+      await finishDialogExit(wrapper, messages.settings.edit.leaveTitle)
       await leaving
       await flushPromises()
       expect(testRouter().currentRoute.value.path).toBe('/settings')
@@ -231,8 +237,8 @@ describe('the settings page', () => {
       })
       await flushPromises()
       expect(requests).toBe(2)
-      expect(wrapper.text()).not.toContain('old_series')
-      expect(wrapper.text()).toContain(messages.settings.metrics.empty)
+      expect(diagnosticDrawer().text()).not.toContain('old_series')
+      expect(diagnosticDrawer().text()).toContain(messages.settings.metrics.empty)
     }
     finally {
       wrapper.unmount()
@@ -249,10 +255,11 @@ describe('the settings page', () => {
     try {
       await flushPromises()
       await openDiagnostic(wrapper, messages.settings.diagnostics.probesTitle)
-      await wrapper.findAll('button').find(value => value.text() === messages.settings.diagnostics.probes)!.trigger('click')
+      await diagnosticDrawer().findAll('button').find(value => value.text() === messages.settings.diagnostics.probes)!.trigger('click')
       await flushPromises()
       await openDiagnostic(wrapper, messages.settings.diagnostics.logs)
-      expect(wrapper.text()).toContain('recent log')
+      expect(diagnosticDrawer().text()).toContain('recent log')
+      await openDiagnostic(wrapper, messages.settings.diagnostics.probesTitle)
       expect(wrapper.findComponent(ErrorNotice).exists()).toBe(true)
       expect(wrapper.findComponent(ErrorNotice).props('code')).toBe('internal')
     }
@@ -268,8 +275,8 @@ describe('the settings page', () => {
     const wrapper = await mountPage('/settings?category=diagnostics')
     try {
       await flushPromises()
-      const select = wrapper.findAllComponents({ name: 'ASelect' }).find(value => value.attributes('data-testid') === 'settings-category')!
-      expect(select.props('value')).toBe('diagnostics')
+      const tabs = wrapper.findAllComponents({ name: 'ATabs' }).find(value => value.attributes('data-testid') === 'settings-category')!
+      expect(tabs.props('activeKey')).toBe('diagnostics')
     }
     finally {
       wrapper.unmount()
@@ -283,8 +290,8 @@ describe('the settings page', () => {
     const wrapper = await mountPage('/settings?category=not-a-section')
     try {
       await flushPromises()
-      const select = wrapper.findAllComponents({ name: 'ASelect' }).find(value => value.attributes('data-testid') === 'settings-category')!
-      expect(select.props('value')).toBe('general')
+      const tabs = wrapper.findAllComponents({ name: 'ATabs' }).find(value => value.attributes('data-testid') === 'settings-category')!
+      expect(tabs.props('activeKey')).toBe('general')
     }
     finally {
       wrapper.unmount()

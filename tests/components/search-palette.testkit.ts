@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { installBrowserApis } from '@/testing/browser'
 
 const SearchPalette = (await import('@/components/SearchPalette.vue')).default
 const { usePluginsStore } = await import('@/stores/plugins')
@@ -108,6 +109,7 @@ async function type(text: string): Promise<void> {
 }
 
 beforeEach(() => {
+  installBrowserApis()
   setActivePinia(createPinia())
   document.body.innerHTML = ''
 })

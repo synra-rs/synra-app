@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { Drawer, Modal } from 'ant-design-vue'
+import { describe, expect, it, vi } from 'vitest'
+import { finishDialogExit } from './dialog-motion.testkit'
 import { field, messages, mountPalette, open, options, selected, snapshot, text, type, useDevicesStore, usePluginsStore } from './search-palette.testkit'
 
 describe('the search box', () => {
@@ -198,25 +200,45 @@ describe('the search box', () => {
       const dialog = document.querySelector('[role="dialog"]')
       expect(dialog, 'the palette dialog is missing').not.toBeNull()
       expect(dialog?.getAttribute('aria-label')).toBe(messages.search.title)
+      expect(wrapper.getComponent(Modal).props('centered')).toBe(false)
+      expect(wrapper.getComponent(Modal).props('width')).toBe(560)
+      expect(document.querySelector('.ant-modal-header')).toBeNull()
     }
     finally {
       wrapper.unmount()
     }
   })
 
-  it('returns focus to the trigger after Escape closes it', async () => {
-    const { wrapper } = mountPalette()
-    const trigger = document.createElement('button')
-    trigger.type = 'button'
-    trigger.textContent = 'Search'
-    document.body.append(trigger)
-    await open(wrapper, trigger)
+  it.each([true, false])('restores focus after the search exits when narrow=%s', async (narrow) => {
+    const matchMedia = window.matchMedia
+    const mock = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      ...matchMedia(query),
+      matches: narrow && query.includes('pointer: coarse')
+    }))
+    try {
+      const { wrapper } = mountPalette()
+      const trigger = document.createElement('button')
+      trigger.type = 'button'
+      trigger.textContent = 'Search'
+      document.body.append(trigger)
+      await open(wrapper, trigger)
+      if (narrow) {
+        expect(wrapper.getComponent(Drawer).props('placement')).toBe('bottom')
+        expect(wrapper.findComponent(Modal).exists()).toBe(false)
+        expect(document.querySelector('.ant-drawer[role="dialog"]')?.getAttribute('aria-label')).toBe(messages.search.title)
+      }
+      else {
+        expect(wrapper.getComponent(Modal).props('open')).toBe(true)
+      }
 
-    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await flushPromises()
-
-    expect((wrapper.vm as unknown as { open: boolean }).open).toBe(false)
-    expect(document.activeElement).toBe(trigger)
+      field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await flushPromises()
+      await finishDialogExit(wrapper)
+      expect(document.activeElement).toBe(trigger)
+    }
+    finally {
+      mock.mockRestore()
+    }
   })
 
   it('tells the reader which row the arrow keys moved to', async () => {

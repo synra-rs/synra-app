@@ -15,7 +15,6 @@ export const workflow = {
   'plugins.workflow.reloadSource': (pluginId: string) => `当前插件文件会先删除，再从记录的本地目录重新安装。（${pluginId}）`,
   'plugins.workflow.reloadAction': '重新加载插件',
   'plugins.workflow.cancel': '取消',
-  'plugins.workflow.close': '关闭',
   'plugins.workflow.permissionUnknown': '此插件声明的权限',
   'plugins.workflow.allowed': '已允许',
   'plugins.workflow.denied': '未允许',

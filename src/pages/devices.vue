@@ -7,12 +7,12 @@
     hold a name and an action set on one line, and narrower than a full workspace, because nothing here fills it.
   -->
   <section class="mx-auto pb-4 max-w-4xl min-w-0" data-page-width="narrow-workspace">
-    <div class="stack gap-6">
+    <div class="stack gap-4 sm:gap-6">
       <PageHeader :title="messages.devices.title">
-        <AButton v-if="scanState" :loading="cancellingScan" :disabled="cancellingScan" @click="cancelScan">
+        <AButton v-if="scanState" size="small" class="touch-row-action" :loading="cancellingScan" :disabled="cancellingScan" @click="cancelScan">
           {{ messages.devices.cancelScan }}
         </AButton>
-        <AButton v-else :loading="startingScan" :disabled="scanning" @click="scan">
+        <AButton v-else size="small" type="primary" class="touch-row-action" :loading="startingScan" :disabled="scanning" @click="scan">
           {{ startingScan ? messages.devices.scanning : messages.devices.scan }}
         </AButton>
       </PageHeader>
@@ -49,10 +49,7 @@
           <span>{{ scanSummary }}</span>
           <span v-if="scanState">{{ messages.devices.scanProgress }} {{ scanState.found }}</span>
         </p>
-        <details v-if="scanState" class="text-sm text-ink-dim">
-          <summary class="synra-choice row min-h-8 cursor-pointer">
-            {{ messages.devices.scanDetails }}
-          </summary>
+        <DetailsButton v-if="scanState" :title="messages.devices.scanDetails">
           <dl class="m-0 py-2 gap-2 grid">
             <dt>{{ messages.devices.scanId }}</dt><dd class="font-mono m-0 break-all">
               {{ scanState.scanId }}
@@ -64,7 +61,7 @@
               {{ scanState.totalMs }} ms
             </dd>
           </dl>
-        </details>
+        </DetailsButton>
       </div>
 
       <p v-if="refreshing && !ready && !devices.cards.length" class="text-base text-ink-dim m-0" role="status">
@@ -99,7 +96,7 @@
       </section>
     </div>
 
-    <AModal v-if="forgetTarget" :open="forgetVisible" :title="forgetTarget.blocked ? messages.devices.unblockTitle(forgetTarget.displayName) : messages.devices.forgetTitle(forgetTarget.displayName)" :footer="null" :closable="false" :mask-closable="!forgetting" :keyboard="!forgetting" @cancel="closeForget">
+    <AppDialog v-if="forgetTarget" v-slot="{ isDrawer }" :open="forgetVisible" :title="forgetTarget.blocked ? messages.devices.unblockTitle(forgetTarget.displayName) : messages.devices.forgetTitle(forgetTarget.displayName)" :closable="false" :mask-closable="!forgetting" :keyboard="!forgetting" @cancel="closeForget" @closed="finishForgetClose">
       <div class="stack gap-4">
         <p class="text-base m-0">
           {{ forgetTarget.blocked ? messages.devices.unblockHelp : messages.devices.forgetHelp }}
@@ -109,7 +106,7 @@
         </p>
         <ErrorNotice v-if="forgetError" :code="forgetError.code" :params="forgetError.params" :actions="forgetError.actions?.filter(action => action.kind !== 'retry')" />
         <div class="row gap-2 justify-end">
-          <AButton ref="keepButton" :disabled="forgetting" @click="closeForget">
+          <AButton v-if="!isDrawer" ref="keepButton" :disabled="forgetting" @click="closeForget">
             {{ messages.devices.forgetCancel }}
           </AButton>
           <AButton type="primary" danger :loading="forgetting" :disabled="forgetting || !(devices.get(forgetTarget.deviceId)?.paired || devices.get(forgetTarget.deviceId)?.blocked)" @click="forget">
@@ -117,22 +114,24 @@
           </AButton>
         </div>
       </div>
-    </AModal>
+    </AppDialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import type { DeviceCard, IpcError } from '@synra/protocol'
-import { Button as AButton, Empty as AEmpty, Modal as AModal } from 'ant-design-vue'
+import { Button as AButton, Empty as AEmpty } from 'ant-design-vue'
 import { computed, nextTick, onScopeDispose, ref } from 'vue'
 import { kernel } from '../app/kernel'
+import AppDialog from '../components/AppDialog.vue'
+import DetailsButton from '../components/DetailsButton.vue'
 import DeviceRow from '../components/devices/device-row.vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import PageHeader from '../components/PageHeader.vue'
+import { useAnimatedDialog } from '../composables/use-animated-dialog'
 import { useDeviceDiscovery } from '../composables/use-device-discovery'
 import { messages } from '../messages'
 import { useDevicesStore } from '../stores/devices'
-import { useDialogVisibility } from '../stores/dialogs'
 import { usePairingStore } from '../stores/pairing'
 
 const devices = useDevicesStore()
@@ -143,11 +142,12 @@ const blocked = computed(() => devices.cards.filter(card => card.blocked))
 let disposed = false
 const { snapshotError, refreshing, ready, refresh, startingScan, cancellingScan, scanState, scanning, scanReport, scanError, failedCancelId, scanSummary, scan, cancelScan, retryScan } = useDeviceDiscovery()
 const forgetTarget = ref<DeviceCard>()
-const forgetVisible = useDialogVisibility(computed(() => !!forgetTarget.value), 60, () => {
-  void closeForget()
-})
 const forgetError = ref<IpcError>()
 const forgetting = ref(false)
+const { visible: forgetVisible, close: closeForget, leave: leaveForget, finishClose: finishForgetClose } = useAnimatedDialog(60, releaseForget, {
+  requested: computed(() => !!forgetTarget.value),
+  canClose: () => !forgetting.value
+})
 const notice = ref('')
 const keepButton = ref<InstanceType<typeof AButton>>()
 const pairedHeading = ref<HTMLElement>()
@@ -164,9 +164,7 @@ async function askForget(card: DeviceCard): Promise<void> {
   if (!disposed)
     keepButton.value?.$el.focus()
 }
-async function closeForget(): Promise<void> {
-  if (forgetting.value)
-    return
+async function releaseForget(): Promise<void> {
   forgetTarget.value = undefined
   forgetError.value = undefined
   await nextTick()
@@ -194,11 +192,13 @@ async function forget(): Promise<void> {
     notice.value = target.blocked
       ? messages.devices.unblocked(target.displayName)
       : messages.devices.forgotten(target.displayName)
-    forgetTarget.value = undefined
-    await refresh()
-    await nextTick()
-    if (!disposed)
-      pairedHeading.value?.focus()
+    leaveForget(async () => {
+      forgetTarget.value = undefined
+      await refresh()
+      await nextTick()
+      if (!disposed)
+        pairedHeading.value?.focus()
+    })
   }
   finally {
     forgetting.value = false

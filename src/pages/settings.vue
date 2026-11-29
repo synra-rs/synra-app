@@ -1,31 +1,24 @@
 <template>
-  <section class="mx-auto pb-4 stack gap-5 max-w-[1088px] min-w-0" data-page-width="form">
+  <section class="mx-auto pb-4 stack gap-4 max-w-[1088px] min-w-0" data-page-width="form">
     <PageHeader :title="messages.settings.title">
       <span v-if="hasDrafts" class="text-sm text-ink-dim" role="status">{{ messages.settings.edit.unsaved }}</span>
     </PageHeader>
     <div v-if="readError" class="stack gap-2">
       <SettingsFeedback :error="readError" />
-      <AButton :loading="loading" @click="load">
+      <AButton class="self-start" :loading="loading" @click="load">
         {{ messages.actions.retry }}
       </AButton>
     </div>
-    <div class="gap-6 grid min-w-0 items-start lg:gap-8 lg:grid-cols-[max-content_minmax(0,1fr)]">
-      <nav :aria-label="messages.settings.navigation" class="min-w-0">
-        <label for="settings-category" class="sr-only lg:hidden">{{ messages.settings.navigation }}</label>
-        <ASelect id="settings-category" class="w-full lg:hidden" data-testid="settings-category" :value="category" :options="categories" @change="selectCategory" />
-        <AMenu class="border border-line rounded-surface hidden overflow-hidden [&_.ant-menu]:bg-transparent lg:block" :aria-label="messages.settings.navigation" mode="inline" :selected-keys="[category]" @click="({ key }) => selectCategory(key)">
-          <AMenu.Item v-for="item in categories" :key="item.value">
-            {{ item.label }}{{ item.value === 'plugins' && pluginDrafts ? ' •' : '' }}
-          </AMenu.Item>
-        </AMenu>
-      </nav>
-      <div class="p-5 border border-line rounded-surface bg-glass stack gap-6 max-w-3xl min-w-0 w-full">
-        <h2 :ref="setCategoryHeading" tabindex="-1" class="text-base font-semibold m-0 sr-only">
-          {{ categories.find(item => item.value === category)?.label }}
-        </h2>
-        <div v-show="category === 'general'" class="stack gap-7 min-w-0" data-testid="settings-general">
+    <PageTabs
+      data-testid="settings-category"
+      :aria-label="messages.settings.navigation"
+      :active-key="category"
+      @change="selectCategory"
+    >
+      <ATabPane key="general" :tab="messages.settings.categories.general" force-render>
+        <div class="stack gap-5 min-w-0" data-testid="settings-general">
           <SettingsGroup :title="messages.settings.preferences">
-            <SettingsRow :label="messages.settings.field.name" for-id="device-name">
+            <SettingsRow :label="messages.settings.field.name" :for-id="renaming ? 'device-name' : undefined" :stacked="renaming">
               <template v-if="renaming">
                 <AInput id="device-name" v-model:value="nameDraft" :disabled="busy.name || needsRead.name" @press-enter="(event: KeyboardEvent) => { if (!event.isComposing) saveName() }" />
                 <div class="row flex-wrap gap-2">
@@ -41,9 +34,9 @@
                 </div>
                 <span v-if="nameConflict" class="text-warning text-sm">{{ messages.settings.edit.conflict }}</span>
               </template>
-              <div v-else-if="identity" class="row flex-wrap gap-2 min-w-0 justify-end">
-                <span class="text-base min-w-0 break-all">{{ identity.displayName }}</span>
-                <AButton :disabled="busy.name" @click="startRename">
+              <div v-else-if="identity" class="row gap-2 max-w-46 min-w-0 justify-end sm:max-w-full">
+                <span class="text-sm text-ink-dim min-w-0 truncate" :title="identity.displayName">{{ identity.displayName }}</span>
+                <AButton type="text" class="shrink-0" :disabled="busy.name" @click="startRename">
                   {{ messages.settings.field.rename }}
                 </AButton>
               </div>
@@ -52,7 +45,7 @@
               </template>
             </SettingsRow>
             <SettingsRow :label="messages.settings.language.title" for-id="interface-language">
-              <ASelect id="interface-language" data-testid="language-preference" class="w-full sm:w-52" :value="localePreference" :options="languageOptions" :loading="busy.language" :disabled="!configReady || busy.language || needsRead.language" @change="saveLanguage" />
+              <ASelect id="interface-language" data-testid="language-preference" class="w-36 sm:w-52" :value="localePreference" :options="languageOptions" :loading="busy.language" :disabled="!configReady || busy.language || needsRead.language" @change="saveLanguage" />
               <template #feedback>
                 <SettingsFeedback :error="errors.language" :saved="saved.language" :check-required="needsRead.language" :busy="busy.language" @check="checkSetting('language')" />
               </template>
@@ -85,9 +78,11 @@
             </SettingsRow>
           </SettingsGroup>
         </div>
-        <div v-show="category === 'security'" class="stack gap-7 min-w-0" data-testid="settings-security">
+      </ATabPane>
+      <ATabPane key="security" :tab="messages.settings.categories.security" force-render>
+        <div class="stack gap-5 min-w-0" data-testid="settings-security">
           <SettingsGroup :title="messages.settings.trusted.title">
-            <p class="text-sm text-ink-dim m-0 pb-3">
+            <p class="text-sm text-ink-dim m-0 py-3">
               {{ messages.settings.trusted.detail }}
             </p>
             <p v-if="!trusted.length" class="text-base text-ink-dim m-0 py-3">
@@ -101,9 +96,11 @@
             <SettingsFeedback :error="errors.trusted" :saved="saved.trusted" :check-required="needsRead.trusted" :busy="busy.trusted" @check="checkSetting('trusted')" />
           </SettingsGroup>
         </div>
-        <div v-show="category === 'plugins'" class="stack gap-7 min-w-0" data-testid="settings-plugins">
+      </ATabPane>
+      <ATabPane key="plugins" :tab="messages.settings.categories.plugins + (pluginDrafts ? ' •' : '')" force-render>
+        <div class="stack gap-5 min-w-0" data-testid="settings-plugins">
           <SettingsGroup :title="messages.settings.registry.title">
-            <div class="pb-4 stack gap-3 min-w-0">
+            <div class="py-3 stack gap-3 min-w-0">
               <div v-for="(url, index) in registryUrls" :key="index" class="row gap-2 min-w-0 items-start">
                 <div class="flex-1 min-w-0">
                   <label :for="`registry-${index}`" class="text-sm text-ink-dim mb-1 block">{{ messages.settings.registry.source(index + 1) }}</label>
@@ -130,7 +127,7 @@
             </div>
           </SettingsGroup>
           <SettingsGroup :title="messages.settings.updates.title">
-            <SettingsRow :label="messages.settings.updates.policy" for-id="plugin-update-policy" :description="messages.settings.updates.detail">
+            <SettingsRow :label="messages.settings.updates.policy" for-id="plugin-update-policy" :description="messages.settings.updates.detail" stacked>
               <ASelect id="plugin-update-policy" data-testid="plugin-update-policy" class="w-full" :value="updatePolicy" :loading="busy.policy" :disabled="!configReady || busy.policy || needsRead.policy" :options="updatePolicyOptions" @change="saveUpdatePolicy" />
               <template #feedback>
                 <SettingsFeedback :error="errors.policy" :saved="saved.policy" :check-required="needsRead.policy" :busy="busy.policy" @check="checkSetting('policy')" />
@@ -138,7 +135,7 @@
             </SettingsRow>
           </SettingsGroup>
           <SettingsGroup :title="messages.settings.audit.title">
-            <SettingsRow :label="messages.settings.audit.days" for-id="retention-days" :description="messages.settings.audit.detail">
+            <SettingsRow :label="messages.settings.audit.days" for-id="retention-days" :description="messages.settings.audit.detail" stacked>
               <div class="row flex-wrap gap-2">
                 <AInputNumber id="retention-days" :value="retentionDays" :disabled="!configReady || busy.retention || needsRead.retention" :min="1" :max="3650" :precision="0" @update:value="(value) => retentionDays = typeof value === 'number' ? value : 1" />
                 <AButton :loading="busy.retention" :disabled="!configReady || !retentionDirty || needsRead.retention" @click="saveRetention">
@@ -155,13 +152,17 @@
             </SettingsRow>
           </SettingsGroup>
         </div>
-        <SettingsDiagnostics v-if="diagnosticsVisited" v-show="category === 'diagnostics'" :active="category === 'diagnostics'" />
-        <div v-show="category === 'about'" class="stack gap-7 min-w-0" data-testid="settings-about">
+      </ATabPane>
+      <ATabPane key="diagnostics" :tab="messages.settings.categories.diagnostics">
+        <SettingsDiagnostics :active="category === 'diagnostics'" />
+      </ATabPane>
+      <ATabPane key="about" :tab="messages.settings.categories.about" force-render>
+        <div class="stack gap-5 min-w-0" data-testid="settings-about">
           <SettingsGroup title="Synra">
             <SettingsRow :label="messages.settings.field.platform">
               <span class="text-base">{{ identity?.platform }}</span>
             </SettingsRow>
-            <SettingsRow :label="messages.settings.field.deviceId">
+            <SettingsRow :label="messages.settings.field.deviceId" stacked>
               <span class="text-sm text-ink-dim font-mono max-w-full break-all">{{ identity?.deviceId }}</span>
             </SettingsRow>
             <SettingsRow :label="messages.settings.preference.theme">
@@ -169,51 +170,51 @@
             </SettingsRow>
           </SettingsGroup>
           <SettingsGroup :title="messages.settings.field.version">
-            <div class="py-4 row gap-2 min-w-0 whitespace-nowrap first:pt-0">
+            <div class="py-3 row gap-2 min-w-0 whitespace-nowrap">
               <span class="text-base font-medium shrink-0">{{ messages.settings.field.frontend }}</span>
               <span class="text-base text-ink-dim shrink-0" aria-hidden="true">-</span>
               <span class="text-base font-mono min-w-0 truncate">v{{ buildStamp.version }}({{ buildStamp.shortHash || '—' }})</span>
             </div>
-            <div class="py-4 row gap-2 min-w-0 whitespace-nowrap">
+            <div class="py-3 row gap-2 min-w-0 whitespace-nowrap">
               <span class="text-base font-medium shrink-0">{{ messages.settings.field.core }}</span>
               <span class="text-base text-ink-dim shrink-0" aria-hidden="true">-</span>
               <span class="text-base font-mono min-w-0 truncate" :title="coreBuildStamp.hash || undefined">v{{ coreBuildStamp.version }}({{ coreBuildStamp.shortHash || '—' }})</span>
             </div>
           </SettingsGroup>
         </div>
-      </div>
-    </div>
-    <AModal :open="leaveVisible" :title="messages.settings.edit.leaveTitle" :closable="!anyBusy" :mask-closable="!anyBusy" :keyboard="!anyBusy" @cancel="resolveLeave(false)">
+      </ATabPane>
+    </PageTabs>
+    <AppDialog :open="leaveVisible" :title="messages.settings.edit.leaveTitle" :closable="!anyBusy" :mask-closable="!anyBusy" :keyboard="!anyBusy" @cancel="closeLeave" @closed="finishLeaveClose">
       <p>{{ messages.settings.edit.leaveDetail }}</p>
-      <template #footer>
-        <AButton :disabled="anyBusy" @click="resolveLeave(false)">
+      <template #footer="{ isDrawer }">
+        <AButton v-if="!isDrawer" :disabled="anyBusy" @click="closeLeave">
           {{ messages.settings.edit.stay }}
         </AButton>
-        <AButton :disabled="anyBusy" @click="resolveLeave(true)">
+        <AButton :disabled="anyBusy" @click="confirmLeave">
           {{ messages.settings.edit.discard }}
         </AButton>
         <AButton type="primary" :loading="anyBusy" @click="saveAndLeave">
           {{ messages.settings.edit.saveAll }}
         </AButton>
       </template>
-    </AModal>
+    </AppDialog>
   </section>
 </template>
 
 <script setup lang="ts">
-import { Button as AButton, Input as AInput, InputNumber as AInputNumber, Menu as AMenu, Modal as AModal, Select as ASelect, Switch as ASwitch } from 'ant-design-vue'
+import { Button as AButton, Input as AInput, InputNumber as AInputNumber, Select as ASelect, Switch as ASwitch, TabPane as ATabPane } from 'ant-design-vue'
 import { localePreference } from '../app/locale'
 import { buildStamp, coreBuildStamp } from '../auto-generated/build-stamp'
+import AppDialog from '../components/AppDialog.vue'
 import HelpText from '../components/HelpText.vue'
 import PageHeader from '../components/PageHeader.vue'
+import PageTabs from '../components/PageTabs.vue'
 import SettingsDiagnostics from '../components/settings/SettingsDiagnostics.vue'
 import SettingsFeedback from '../components/settings/SettingsFeedback.vue'
 import SettingsGroup from '../components/settings/SettingsGroup.vue'
 import SettingsRow from '../components/settings/SettingsRow.vue'
 import { useSettingsPage } from '../composables/use-settings-page'
 import { messages } from '../messages'
-import { useDialogVisibility } from '../stores/dialogs'
 
-const { category, categories, setCategoryHeading, diagnosticsVisited, selectCategory, identity, readError, loading, renaming, startRename, cancelRename, checkName, saveName, askCancel, debugConsole, notifyOnReceive, languageOptions, updatePolicyOptions, updatePolicy, saveLanguage, saveUpdatePolicy, updateRegistry, saveRegistry, saveRetention, trusted, removingId, forgetTrusted, launchAtLogin, launchAtLoginUnavailable, saveLaunchAtLogin, pluginDrafts, hasDrafts, resolveLeave, saveAndLeave, load, errors, busy, saved, needsRead, anyBusy, configReady, checkSetting, writeSetting, nameDraft, nameDirty, nameConflict, registryUrls, registryDirty, registryConflict, retentionDays, retentionDirty, retentionConflict, resetName, resetRegistry, resetRetention, leaveOpen } = useSettingsPage()
-const leaveVisible = useDialogVisibility(leaveOpen, 60, () => resolveLeave(false))
+const { category, selectCategory, identity, readError, loading, renaming, startRename, cancelRename, checkName, saveName, askCancel, debugConsole, notifyOnReceive, languageOptions, updatePolicyOptions, updatePolicy, saveLanguage, saveUpdatePolicy, updateRegistry, saveRegistry, saveRetention, trusted, removingId, forgetTrusted, launchAtLogin, launchAtLoginUnavailable, saveLaunchAtLogin, pluginDrafts, hasDrafts, closeLeave, confirmLeave, finishLeaveClose, saveAndLeave, load, errors, busy, saved, needsRead, anyBusy, configReady, checkSetting, writeSetting, nameDraft, nameDirty, nameConflict, registryUrls, registryDirty, registryConflict, retentionDays, retentionDirty, retentionConflict, resetName, resetRegistry, resetRetention, leaveVisible } = useSettingsPage()
 </script>

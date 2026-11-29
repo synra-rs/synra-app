@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest'
+import { finishDialogExit } from '../../components/dialog-motion.testkit'
 import { answer, card, click, messages, mountPage, PluginInstallConsent } from './workflow.testkit'
 
 it('confirms a zero-permission plugin without inventing grants', async () => {
@@ -23,6 +24,8 @@ it('confirms a zero-permission plugin without inventing grants', async () => {
   const consent = wrapper.getComponent(PluginInstallConsent)
   expect(document.body.textContent).toContain(messages.plugins.preview.none)
   await click(consent, messages.plugins.workflow.acceptInstall)
+  expect(consent.emitted('close')).toBeUndefined()
+  await finishDialogExit(consent)
   expect(consent.emitted('close')).toBeTruthy()
 })
 

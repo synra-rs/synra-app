@@ -10,7 +10,7 @@
  *    render a `<label>` with a dangling `for` — clicking it would do nothing and a screen reader would announce a
  *    control that is not there.
  * 2. **Feedback gets its own row.** Errors and save results are slotted into `feedback`; dropping that slot (or
- *    forgetting `sm:col-span-2`) puts the message in the narrow control column, under the button.
+ *    forgetting to span both columns) puts the message in the narrow control column, under the button.
  *
  * The grid classes are asserted as strings because jsdom has no layout engine.
  */
@@ -64,7 +64,7 @@ describe('settings row', () => {
     })
     const message = wrapper.get('.feedback')
     const row = message.element.parentElement
-    expect(row?.className).toContain('sm:col-span-2')
+    expect(row?.className).toContain('col-span-full')
     wrapper.unmount()
   })
 
@@ -73,7 +73,7 @@ describe('settings row', () => {
       props: { label: 'Policy' }
     })
     // Two columns only: the label column and the control column.
-    expect(wrapper.findAll('.sm\\:col-span-2')).toHaveLength(0)
+    expect(wrapper.findAll('.col-span-full')).toHaveLength(0)
     wrapper.unmount()
   })
 })

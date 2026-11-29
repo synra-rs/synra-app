@@ -24,10 +24,14 @@ export function useSearchPalette() {
 
   const open = ref(false)
   const query = ref('')
-  const field = ref<{ focus: () => void }>()
+  const field = ref<{ focus: () => void, $el: HTMLElement }>()
   const returnFocus = ref<HTMLElement>()
   function setField(value: unknown): void {
-    field.value = value as { focus: () => void } | undefined
+    if (value === field.value)
+      return
+    field.value = value as typeof field.value
+    if (field.value && open.value)
+      void nextTick(focusSearch)
   }
   const activeId = ref<string>()
 
@@ -126,14 +130,35 @@ export function useSearchPalette() {
 
   function finishClose(restoreFocus: boolean): void {
     open.value = false
+    if (!restoreFocus)
+      returnFocus.value = undefined
+  }
+
+  function focusSearch(): void {
+    const input = field.value
+    const dialog = input?.$el instanceof HTMLElement
+      ? input.$el.closest('[role="dialog"]')
+      : undefined
+    if (open.value && input && !dialog?.hasAttribute('inert') && !dialog?.contains(document.activeElement))
+      input.focus()
+  }
+
+  function restoreFocus(): void {
+    if (open.value)
+      return
     const target = returnFocus.value
     returnFocus.value = undefined
-    if (restoreFocus && target?.isConnected)
-      void nextTick(() => target.focus())
+    if (target?.isConnected)
+      void nextTick(() => target.focus({ preventScroll: true }))
   }
 
   function close(): void {
     finishClose(true)
+  }
+
+  function clearQuery(): void {
+    query.value = ''
+    field.value?.focus()
   }
 
   function closeWithoutFocus(): void {
@@ -172,6 +197,8 @@ export function useSearchPalette() {
       ? (at + 1) % list.length
       : (at - 1 + list.length) % list.length
     activeId.value = list[next]?.id
+    if (activeId.value)
+      document.getElementById(optionDomId(activeId.value))?.scrollIntoView?.({ block: 'nearest' })
   }
 
   function isTyping(target: EventTarget | null): boolean {
@@ -193,7 +220,7 @@ export function useSearchPalette() {
       return
     if (!commandK && isTyping(event.target))
       return
-    if (document.querySelector('.ant-modal-root:not([style*="display: none"]) .ant-modal-wrap:not([style*="display: none"])') && !open.value)
+    if (!open.value && document.querySelector('.ant-modal-root:not([style*="display: none"]) .ant-modal-wrap:not([style*="display: none"]), .app-drawer.ant-drawer-open'))
       return
     event.preventDefault()
     if (open.value)
@@ -209,12 +236,15 @@ export function useSearchPalette() {
     open,
     query,
     setField,
+    clearQuery,
     activeId,
     results,
     grouped,
     optionDomId,
     show,
     close,
+    restoreFocus,
+    focusSearch,
     choose,
     onKeydown
   }

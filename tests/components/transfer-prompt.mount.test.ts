@@ -8,7 +8,10 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import ErrorNotice from '@/components/ErrorNotice.vue'
 import TransferPrompt from '@/components/TransferPrompt.vue'
 import { messages } from '@/messages'
+import { dismissActiveDialog } from '@/stores/dialogs'
 import { useIntentsStore } from '@/stores/intents'
+import { installBrowserApis } from '@/testing/browser'
+import { finishDialogExit } from './dialog-motion.testkit'
 
 const { call } = vi.hoisted(() => ({
   call: vi.fn()
@@ -58,6 +61,7 @@ function offer(...rows: TransferSnapshot[]): void {
 }
 
 beforeEach(() => {
+  installBrowserApis()
   setActivePinia(createPinia())
   call.mockReset()
   call.mockImplementation(async (command: string) => {
@@ -76,7 +80,16 @@ it('shows only offered incoming files with a count and complete request details'
   try {
     expect(wrapper.text()).toContain(messages.transfers.prompt.pending(2))
     expect(wrapper.text()).toContain(longName)
-    expect(wrapper.findAll('dd').map(node => node.text())).toContain('peer-first')
+    expect(wrapper.find('dd').exists()).toBe(false)
+    await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('.ant-drawer-open')?.textContent).toContain('peer-first')
+    expect(wrapper.get('section').isVisible()).toBe(false)
+    expect(dismissActiveDialog()).toBe(true)
+    await flushPromises()
+    expect(wrapper.get('section').isVisible()).toBe(false)
+    await finishDialogExit(wrapper)
+    expect(wrapper.get('section').isVisible()).toBe(true)
     expect(wrapper.findComponent(ACheckbox).props('checked')).toBe(false)
     expect(call).not.toHaveBeenCalled()
   }

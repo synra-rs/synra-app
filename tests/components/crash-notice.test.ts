@@ -8,7 +8,11 @@
  */
 
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { dismissActiveDialog } from '@/stores/dialogs'
+import { installBrowserApis } from '@/testing/browser'
+import { finishDialogExit } from './dialog-motion.testkit'
 
 const mocks = vi.hoisted(() => ({
   call: vi.fn()
@@ -40,6 +44,8 @@ function report(value: unknown): { ok: true, value: unknown } {
 }
 
 beforeEach(() => {
+  installBrowserApis()
+  setActivePinia(createPinia())
   mocks.call.mockReset()
 })
 
@@ -91,8 +97,14 @@ describe('the crash notice', () => {
     const show = wrapper.findAll('button').find(button => button.text() === messages.crash.showDetails)
     expect(show, 'the details button is missing').toBeDefined()
     await show?.trigger('click')
-    expect(wrapper.text()).toContain(RECENT.message)
-    expect(wrapper.text()).toContain(RECENT.location)
+    await flushPromises()
+    expect(wrapper.text()).not.toContain(RECENT.message)
+    const drawer = document.querySelector('.ant-drawer-open')
+    expect(drawer?.textContent).toContain(RECENT.message)
+    expect(drawer?.textContent).toContain(RECENT.location)
+    expect(dismissActiveDialog()).toBe(true)
+    await flushPromises()
+    await finishDialogExit(wrapper)
 
     const ignore = wrapper.findAll('button').find(button => button.text() === messages.crash.ignore)
     expect(ignore, 'the ignore button is missing').toBeDefined()

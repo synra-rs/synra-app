@@ -1,7 +1,6 @@
-import type { DeviceCard } from '@synra/protocol'
 import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { setLocalePreference } from '@/app/locale'
 import { answer, DEVICES, HomePage, IDENTITY, INTENT, messages, mocks, router, useDevicesStore } from './index.testkit'
 
@@ -27,7 +26,8 @@ describe('the home page', () => {
       const details = wrapper.findAll('button').find(button => button.text() === messages.home.received.details)
       expect(details).toBeDefined()
       await details!.trigger('click')
-      expect(wrapper.text()).toContain('01HQ00000000000000000TRACE1')
+      await flushPromises()
+      expect(document.querySelector('.ant-drawer-open')?.textContent).toContain('01HQ00000000000000000TRACE1')
       const labels = wrapper.findAll('button').map(button => button.text())
       for (const retired of [
         'Share',
@@ -55,6 +55,48 @@ describe('the home page', () => {
     await flushPromises()
     expect(mocks.call).toHaveBeenCalledWith('intent_list')
     wrapper.unmount()
+  })
+  it('keeps the activity visible and offers a retry when the inbox read fails', async () => {
+    answer({
+      intent_list: [
+        INTENT
+      ]
+    })
+    const healthy = mocks.call.getMockImplementation()!
+    mocks.call.mockImplementation(async (command: string) => command === 'transfer_received'
+      ? {
+          ok: false,
+          error: {
+            code: 'internal',
+            message: 'error.bridgeFailed',
+            retryable: true,
+            params: { detail: 'Inbox read failed' }
+          }
+        }
+      : healthy(command))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const wrapper = mount(HomePage, {
+      global: {
+        plugins: [
+          router()
+        ]
+      }
+    })
+    try {
+      await flushPromises()
+      expect(wrapper.get('[data-testid="error-detail"]').text()).toBe('Inbox read failed')
+      expect(wrapper.text()).toContain('@synra-plugin/github')
+      expect(warn).toHaveBeenCalledWith('Synra home transfer_received', 'internal', 'Inbox read failed')
+
+      mocks.call.mockImplementation(healthy)
+      await wrapper.get('[data-testid="error-actions"] button').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-testid="error-detail"]').exists()).toBe(false)
+    }
+    finally {
+      wrapper.unmount()
+      warn.mockRestore()
+    }
   })
   it('shows the four facts a received file row owes', async () => {
     const receivedAtMs = Date.UTC(2026, 9, 30, 4, 5, 6)
@@ -94,47 +136,44 @@ describe('the home page', () => {
       wrapper.unmount()
     }
   })
-  async function drawWire(devices: readonly DeviceCard[]): Promise<{
-    widths: string[]
-    glows: boolean
-  }> {
-    useDevicesStore().applySnapshot({ identity: IDENTITY, devices })
-    answer({})
-    const wrapper = mount(HomePage, {
-      global: {
-        plugins: [
-          router()
-        ]
-      }
-    })
+  it('shows one empty state even when there are connected devices', async () => {
+    useDevicesStore().applySnapshot({ identity: IDENTITY, devices: DEVICES })
+    answer({ intent_list: [] })
+    const wrapper = mount(HomePage)
     try {
       await flushPromises()
-      const bar = wrapper.get('.bg-primary')
-      return {
-        widths: bar.classes(),
-        glows: bar.classes().includes('shadow-glow')
-      }
+      expect(wrapper.getComponent({ name: 'AEmpty' }).props('description')).toBe(messages.home.empty)
+      expect(wrapper.findAll('h2')).toHaveLength(0)
+      expect(wrapper.find('header button').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain(DEVICES[0]!.displayName)
     }
     finally {
       wrapper.unmount()
     }
-  }
-  it('draws a connected wire as the full, lit line', async () => {
-    const wire = await drawWire([DEVICES[0]!])
-    expect(wire.widths).toContain('w-full')
-    expect(wire.glows).toBe(true)
   })
-  it('draws an offline wire dimmer than a connected one', async () => {
-    const wire = await drawWire([
-      { ...DEVICES[0]!, online: false }
-    ])
-    expect(wire.widths).toContain('w-full')
-    expect(wire.widths).toContain('opacity-40')
-    expect(wire.glows).toBe(false)
-  })
-  it('draws nothing paired as a short stub', async () => {
-    const wire = await drawWire([])
-    expect(wire.widths).toContain('w-1/12')
-    expect(wire.glows).toBe(false)
+
+  it('puts tasks waiting for a choice before finished tasks', async () => {
+    answer({
+      intent_list: [
+        INTENT,
+        {
+          ...INTENT,
+          intentId: 'pending',
+          pluginId: 'Pending plugin',
+          state: 'choosing'
+        }
+      ]
+    })
+    const wrapper = mount(HomePage)
+    try {
+      await flushPromises()
+      const tasks = wrapper.findAll('.ant-list-item').map(row => row.text())
+      expect(tasks).toHaveLength(2)
+      expect(tasks[0]).toContain('Pending plugin')
+      expect(tasks[1]).toContain(INTENT.pluginId)
+    }
+    finally {
+      wrapper.unmount()
+    }
   })
 })

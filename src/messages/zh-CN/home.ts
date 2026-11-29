@@ -2,17 +2,8 @@ import type { LocaleEntries } from '../types'
 
 export const home = {
   'home.title': '首页',
-  'home.wire.label': '设备连接',
-  'home.wire.states.transferring.headline': '传输中',
-  'home.wire.states.connected.headline': '已连接',
-  'home.wire.states.offline.headline': '无法连接',
-  'home.wire.states.offline.detail': '已配对，设备暂未响应。',
-  'home.wire.states.none.headline': '尚无设备',
-  'home.wire.states.none.detail': '配对设备以建立连接。',
-  'home.wire.action': '配对设备',
+  'home.empty': '任务、传输进度和收到的文件会显示在这里。',
   'home.inFlight.title': '正在传输',
-  'home.inFlight.empty': '暂无进行中的传输。',
-  'home.inFlight.action': '管理设备',
   'home.inFlight.sending': '正在发送',
   'home.inFlight.receiving': '正在接收',
   'home.inFlight.cancel': '取消',
@@ -23,7 +14,6 @@ export const home = {
   'home.inFlight.states.active': '传输中',
   'home.inFlight.states.offered': '等待对方确认',
   'home.received.title': '任务',
-  'home.received.empty': '暂无任务。',
   'home.received.accept': '接受',
   'home.received.decline': '拒绝',
   'home.received.offline': '离线',
@@ -39,6 +29,7 @@ export const home = {
   'home.received.states.cancelled': '已取消',
   'home.received.trace': '调用记录',
   'home.received.details': '详情',
+  'home.received.detailsTitle': '任务详情',
   'home.received.startedAt': '开始时间',
   'home.received.copy': '复制',
   'home.received.copied': '已复制',
@@ -47,6 +38,5 @@ export const home = {
   'home.received.retryingAt': '正在重试（{attempts}/{max}），下次重试：{time}',
   'home.received.noAnswer': '暂未收到回复，下次启动应用时将再次尝试。',
   'home.receivedFiles.title': '收到的文件',
-  'home.receivedFiles.empty': '收件箱中暂无文件。',
   'home.receivedFiles.receivedAt': '收到时间'
 } satisfies Partial<LocaleEntries>

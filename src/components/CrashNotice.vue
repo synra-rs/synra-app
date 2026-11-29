@@ -15,20 +15,6 @@
       <div class="stack gap-2">
         <span>{{ messages.crash.detail(notices.length) }}</span>
 
-        <ul v-if="details" class="m-0 p-0 stack gap-2">
-          <li
-            v-for="report in notices"
-            :key="`${report.atMs}-${report.location ?? ''}`"
-            class="text-sm stack gap-1"
-          >
-            <span class="text-ink-dim font-mono">
-              {{ formatDateTime(report.atMs) }} · {{ report.version }}
-            </span>
-            <span>{{ report.message ?? messages.crash.noMessage }}</span>
-            <span v-if="report.location" class="text-ink-dim font-mono">{{ report.location }}</span>
-          </li>
-        </ul>
-
         <span v-if="bundlePath" class="text-sm text-ink-dim font-mono">{{ bundlePath }}</span>
         <!-- What the file holds, next to where it went: a bundle that silently left a section out reads as complete. -->
         <template v-if="bundleSections">
@@ -40,9 +26,21 @@
         <span v-if="failure" class="text-error text-sm">{{ failure }}</span>
 
         <div class="row flex-wrap gap-2">
-          <AButton size="small" @click="details = !details">
-            {{ details ? messages.crash.hideDetails : messages.crash.showDetails }}
-          </AButton>
+          <DetailsButton :title="messages.settings.diagnostics.crashesTitle" :label="messages.crash.showDetails">
+            <ul class="m-0 p-0 stack gap-3">
+              <li
+                v-for="report in notices"
+                :key="`${report.atMs}-${report.location ?? ''}`"
+                class="text-sm stack gap-1"
+              >
+                <span class="text-ink-dim font-mono">
+                  {{ formatDateTime(report.atMs) }} · {{ report.version }}
+                </span>
+                <span>{{ report.message ?? messages.crash.noMessage }}</span>
+                <span v-if="report.location" class="text-ink-dim font-mono break-all">{{ report.location }}</span>
+              </li>
+            </ul>
+          </DetailsButton>
           <AButton size="small" :loading="exporting" @click="exportBundle">
             {{ messages.crash.exportBundle }}
           </AButton>
@@ -78,12 +76,12 @@ import { kernel } from '../app/kernel'
 
 import { messages } from '../messages'
 import { formatDateTime } from '../utils/locale-format'
+import DetailsButton from './DetailsButton.vue'
 
 /** The same window `StartupVerdict` uses: a crash older than this is history, not the last run. */
 const RECENT_MS = 5 * 60 * 1000
 
 const notices = ref<readonly CrashReport[]>([])
-const details = ref(false)
 const dismissing = ref(false)
 const exporting = ref(false)
 const bundlePath = ref<string | undefined>(undefined)
@@ -117,7 +115,6 @@ async function dismiss(): Promise<void> {
     return
   }
   notices.value = []
-  details.value = false
 }
 
 async function exportBundle(): Promise<void> {

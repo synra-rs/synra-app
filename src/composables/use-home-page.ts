@@ -1,10 +1,10 @@
-import type { IntentCandidate, IntentRetry, IntentSnapshot, ReceivedFile, SuggestedAction, TransferSnapshot } from '@synra/protocol'
+import type { IntentCandidate, IntentRetry, IntentSnapshot, IpcError, ReceivedFile, TransferSnapshot } from '@synra/protocol'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { kernel } from '../app/kernel'
 import { messages } from '../messages'
 import { errorSentence } from '../messages/errors'
+import { detailOf } from '../messages/failure-detail'
 import { useDevicesStore } from '../stores/devices'
 import { useIntentsStore } from '../stores/intents'
 import { useNoticesStore } from '../stores/notices'
@@ -13,20 +13,35 @@ import { formatBytes } from '../utils/format'
 import { formatTime } from '../utils/locale-format'
 
 export function useHomePage() {
-  const router = useRouter()
   const devices = useDevicesStore()
   const settings = useSettingsStore()
   const askBeforeCancel = computed(() => settings.value('transfers.confirmCancel') !== false)
   const intentsStore = useIntentsStore()
-  const { intents, transfers } = storeToRefs(intentsStore)
-  const error = ref<{ code: string, message: string, actions?: readonly SuggestedAction[] | undefined } | undefined>(undefined)
+  const { transfers } = storeToRefs(intentsStore)
+  const intents = computed(() => [...intentsStore.intents].sort((a, b) => taskPriority(a) - taskPriority(b)))
+  const error = ref<IpcError>()
   const received = ref<readonly ReceivedFile[]>([])
+  const loaded = ref(false)
+  const hasActivity = computed(() => !!(intents.value.length || transfers.value.length || received.value.length))
+  function reportReadFailure(command: string, failure: IpcError): void {
+    const actions = failure.actions ?? []
+    error.value = failure.retryable && !actions.some(action => action.kind === 'retry')
+      ? {
+          ...failure,
+          actions: [
+            ...actions,
+            { kind: 'retry' }
+          ]
+        }
+      : failure
+    console.warn(`Synra home ${command}`, failure.code, detailOf(failure.params) ?? failure.message)
+  }
   async function refreshReceived(): Promise<void> {
     const answer = await kernel.call<readonly ReceivedFile[]>('transfer_received')
     if (answer.ok)
       received.value = answer.value
     else
-      error.value = { code: answer.error.code, message: answer.error.message, actions: answer.error.actions }
+      reportReadFailure('transfer_received', answer.error)
   }
   const notices = useNoticesStore()
   watch(() => notices.latest?.id, (latestId, previousId) => {
@@ -61,37 +76,8 @@ export function useHomePage() {
     const answer = await kernel.call<null>('transfer_cancel', { transferId: transfer.transferId })
     cancelling.value = undefined
     if (!answer.ok)
-      error.value = { code: answer.error.code, message: answer.error.message, actions: answer.error.actions }
+      error.value = answer.error
   }
-  const wire = computed(() => {
-    const transfer = transfers.value[0]
-    if (transfer) {
-      return {
-        state: 'transferring' as const,
-        device: devices.cards.find(card => card.deviceId === transfer.peerDevice)
-      }
-    }
-    const reachable = devices.cards.find(card => card.paired && card.online)
-    if (reachable)
-      return { state: 'connected' as const, device: reachable }
-    const paired = devices.cards.find(card => card.paired)
-    if (paired)
-      return { state: 'offline' as const, device: paired }
-    return { state: 'none' as const, device: undefined }
-  })
-  const state = computed(() => messages.home.wire.states[wire.value.state])
-  const wirePeerName = computed(() => wire.value.state === 'transferring'
-    ? wire.value.device?.displayName ?? transfers.value[0]?.peerName
-    : wire.value.device?.displayName)
-  const wireWidth = computed(() => {
-    switch (wire.value.state) {
-      case 'transferring': return 'w-1/2'
-      case 'connected': return 'w-full'
-      case 'offline': return 'w-full opacity-40'
-      default: return 'w-1/12'
-    }
-  })
-  const wireLive = computed(() => wire.value.state === 'connected' || wire.value.state === 'transferring')
   async function load(): Promise<void> {
     error.value = undefined
     const [intentAnswer, transferAnswer, receivedAnswer] = await Promise.all([
@@ -99,57 +85,17 @@ export function useHomePage() {
       kernel.call<readonly TransferSnapshot[]>('transfer_list'),
       kernel.call<readonly ReceivedFile[]>('transfer_received')
     ])
-    if (!intentAnswer.ok) {
-      error.value = { code: intentAnswer.error.code, message: intentAnswer.error.message, actions: intentAnswer.error.actions }
-      return
-    }
-    if (!transferAnswer.ok) {
-      error.value = { code: transferAnswer.error.code, message: transferAnswer.error.message, actions: transferAnswer.error.actions }
-      return
-    }
-    if (!receivedAnswer.ok) {
-      error.value = { code: receivedAnswer.error.code, message: receivedAnswer.error.message, actions: receivedAnswer.error.actions }
-      return
-    }
-    intentsStore.applySnapshot({ intents: intentAnswer.value, transfers: transferAnswer.value })
-    received.value = receivedAnswer.value
-  }
-  const expanded = ref<string | undefined>(undefined)
-  const copiedTrace = ref<string | undefined>(undefined)
-  const selectedTrace = ref<string | undefined>(undefined)
-  function toggleExpanded(intentId: string): void {
-    expanded.value = expanded.value === intentId
-      ? undefined
-      : intentId
-  }
-  async function copyTrace(intentId: string, traceId: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(traceId)
-    }
-    catch {
-      selectTrace(intentId)
-      return
-    }
-    copiedTrace.value = traceId
-    window.setTimeout(() => {
-      if (copiedTrace.value === traceId)
-        copiedTrace.value = undefined
-    }, 2000)
-  }
-  function selectTrace(intentId: string): void {
-    selectedTrace.value = intentId
-    const node = document.querySelector(`[data-testid="trace-${CSS.escape(intentId)}"]`)
-    if (!node)
-      return
-    const range = document.createRange()
-    range.selectNodeContents(node)
-    const selection = window.getSelection()
-    selection?.removeAllRanges()
-    selection?.addRange(range)
-    window.setTimeout(() => {
-      if (selectedTrace.value === intentId)
-        selectedTrace.value = undefined
-    }, 4000)
+    if (intentAnswer.ok && transferAnswer.ok)
+      intentsStore.applySnapshot({ intents: intentAnswer.value, transfers: transferAnswer.value })
+    if (receivedAnswer.ok)
+      received.value = receivedAnswer.value
+    if (!intentAnswer.ok)
+      reportReadFailure('intent_list', intentAnswer.error)
+    else if (!transferAnswer.ok)
+      reportReadFailure('transfer_list', transferAnswer.error)
+    else if (!receivedAnswer.ok)
+      reportReadFailure('transfer_received', receivedAnswer.error)
+    loaded.value = true
   }
   const deciding = ref<string | undefined>(undefined)
   async function decide(intent: IntentSnapshot, decision: Record<string, unknown>): Promise<void> {
@@ -161,7 +107,7 @@ export function useHomePage() {
     })
     deciding.value = undefined
     if (!answer.ok) {
-      error.value = { code: answer.error.code, message: answer.error.message, actions: answer.error.actions }
+      error.value = answer.error
       return
     }
     await load()
@@ -181,6 +127,13 @@ export function useHomePage() {
       'refused',
       'cancelled'
     ].includes(intent.state)
+  }
+  function taskPriority(intent: IntentSnapshot): number {
+    if (intent.state === 'choosing' || intent.state === 'confirming')
+      return 0
+    return canDecline(intent)
+      ? 1
+      : 2
   }
   function deviceName(deviceId: string): string {
     return devices.byId.get(deviceId)?.displayName ?? deviceId
@@ -223,10 +176,10 @@ export function useHomePage() {
   }
   onMounted(load)
   return {
-    router,
-    devices,
     askBeforeCancel,
     error,
+    loaded,
+    hasActivity,
     received,
     cancelling,
     percentOf,
@@ -234,17 +187,7 @@ export function useHomePage() {
     directionOf,
     stateLabel,
     cancelTransfer,
-    wire,
-    state,
-    wirePeerName,
-    wireWidth,
-    wireLive,
     load,
-    expanded,
-    copiedTrace,
-    selectedTrace,
-    toggleExpanded,
-    copyTrace,
     deciding,
     accept,
     decline,
@@ -253,7 +196,6 @@ export function useHomePage() {
     intentStateLabel,
     intentStateColor,
     retryLabel,
-    formatClock,
     intentError,
     intents,
     transfers

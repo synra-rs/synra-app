@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { answer, IDENTITY, messages, mocks, mountPage, openDiagnostic } from './settings.testkit'
+import { answer, closeDiagnostic, diagnosticDrawer, IDENTITY, messages, mocks, mountPage, openDiagnostic } from './settings.testkit'
 
 describe('settings diagnostics', () => {
   it('draws the metrics the recorder holds, keyed the way the kernel names them', async () => {
@@ -40,9 +40,9 @@ describe('settings diagnostics', () => {
     await flushPromises()
     await openDiagnostic(wrapper, messages.settings.metrics.title)
     await flushPromises()
-    expect(wrapper.text()).toContain('host_calls_total{plugin=@acme/hello}')
-    expect(wrapper.text()).toContain('7')
-    expect(wrapper.text()).toContain(messages.settings.metrics.histogram(6, '5.00'))
+    expect(diagnosticDrawer().text()).toContain('host_calls_total{plugin=@acme/hello}')
+    expect(diagnosticDrawer().text()).toContain('7')
+    expect(diagnosticDrawer().text()).toContain(messages.settings.metrics.histogram(6, '5.00'))
     wrapper.unmount()
   })
   it('polls metrics only while the performance section is visible', async () => {
@@ -56,11 +56,10 @@ describe('settings diagnostics', () => {
       await flushPromises()
       expect(mocks.call).not.toHaveBeenCalledWith('diag_metrics')
       await openDiagnostic(wrapper, messages.settings.metrics.title)
-      const header = wrapper.findAll('[data-testid="settings-diagnostics"] .ant-collapse-header').find(value => value.text().includes(messages.settings.metrics.title))!
       expect(mocks.call.mock.calls.filter(([command]) => command === 'diag_metrics')).toHaveLength(1)
       await vi.advanceTimersByTimeAsync(5000)
       expect(mocks.call.mock.calls.filter(([command]) => command === 'diag_metrics')).toHaveLength(2)
-      await header.trigger('click')
+      await closeDiagnostic(wrapper, messages.settings.metrics.title)
       await vi.advanceTimersByTimeAsync(10000)
       expect(mocks.call.mock.calls.filter(([command]) => command === 'diag_metrics')).toHaveLength(2)
     }
@@ -118,9 +117,9 @@ describe('settings diagnostics', () => {
     await flushPromises()
     await openDiagnostic(wrapper, messages.settings.metrics.title)
     await flushPromises()
-    expect(wrapper.text()).toContain(messages.settings.metrics.startup)
-    expect(wrapper.text()).toContain('350 ms')
-    expect(wrapper.text()).toContain(messages.settings.metrics.startupWithin)
+    expect(diagnosticDrawer().text()).toContain(messages.settings.metrics.startup)
+    expect(diagnosticDrawer().text()).toContain('350 ms')
+    expect(diagnosticDrawer().text()).toContain(messages.settings.metrics.startupWithin)
     wrapper.unmount()
   })
   it('says when the snapshot is incomplete rather than drawing it as the whole', async () => {
@@ -142,7 +141,7 @@ describe('settings diagnostics', () => {
     await flushPromises()
     await openDiagnostic(wrapper, messages.settings.metrics.title)
     await flushPromises()
-    expect(wrapper.text()).toContain(messages.settings.metrics.overflow(3, 2))
+    expect(diagnosticDrawer().text()).toContain(messages.settings.metrics.overflow(3, 2))
     wrapper.unmount()
   })
 })

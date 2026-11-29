@@ -116,7 +116,7 @@ describe('home page intent decisions and details', () => {
       wrapper.unmount()
     }
   })
-  it('gives the details toggle a full-size target', async () => {
+  it('opens task details in a drawer without adding text to the row', async () => {
     answer({
       intent_list: [
         {
@@ -137,10 +137,15 @@ describe('home page intent decisions and details', () => {
     })
     try {
       await flushPromises()
-      const toggle = wrapper.findAll('button').find(button => button.attributes('aria-expanded') !== undefined)
-      expect(toggle, 'the details toggle is missing').toBeDefined()
-      expect(toggle!.classes()).toContain('min-h-11')
-      expect(wrapper.html()).toContain('md:min-h-8')
+      const trigger = wrapper.get('button[aria-haspopup="dialog"]')
+      const row = wrapper.get('.ant-list-item').text()
+      expect(trigger.classes()).toContain('touch-row-action')
+      await trigger.trigger('click')
+      await flushPromises()
+      expect(wrapper.get('.ant-list-item').text()).toBe(row)
+      const details = document.querySelector('.ant-drawer-right.ant-drawer-open')
+      expect(details?.getAttribute('aria-label')).toBe(messages.home.received.detailsTitle)
+      expect(details?.textContent).toContain('t1')
     }
     finally {
       wrapper.unmount()

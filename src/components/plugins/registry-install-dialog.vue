@@ -1,5 +1,5 @@
 <template>
-  <AModal :open="visible" :width="600" :title="messages.plugins.workflow.details" :footer="null" :closable="!installing" :mask-closable="!installing" :keyboard="!installing" @cancel="$emit('close')">
+  <AppDialog :open="visible" :width="600" :title="messages.plugins.workflow.details" :closable="!installing" :mask-closable="!installing" :keyboard="!installing" drawer @cancel="close" @closed="finishClose">
     <div class="stack gap-4">
       <p v-if="loading" class="text-base text-ink-dim m-0" role="status">
         {{ messages.plugins.workflow.loading }}
@@ -51,9 +51,6 @@
       </template>
       <ErrorNotice v-if="error" :code="error.code" :detail="error.detail" :actions="error.actions?.filter(action => action.kind !== 'retry')" />
       <div class="row gap-2 justify-end">
-        <AButton :disabled="installing" @click="$emit('close')">
-          {{ messages.plugins.workflow.close }}
-        </AButton>
         <AButton v-if="error && !preview" :loading="loading" @click="load">
           {{ messages.actions.retry }}
         </AButton>
@@ -62,21 +59,22 @@
         </AButton>
       </div>
     </div>
-  </AModal>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import type { InstallPreviewDto, InstallReport } from '@synra/protocol'
 import type { Failure } from '../../features/plugins/actions'
-import { Button as AButton, Modal as AModal } from 'ant-design-vue'
+import { Button as AButton } from 'ant-design-vue'
 import { onScopeDispose, ref, watch } from 'vue'
 import { kernel } from '../../app/kernel'
-import ErrorNotice from '../../components/ErrorNotice.vue'
+import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { installFromRegistry, previewInstall } from '../../features/plugins/actions'
 import { capabilityPurpose } from '../../features/plugins/capabilities'
 import { messages } from '../../messages'
-import { useDialogVisibility } from '../../stores/dialogs'
 import { formatBytes } from '../../utils/format'
+import AppDialog from '../AppDialog.vue'
+import ErrorNotice from '../ErrorNotice.vue'
 
 const props = defineProps<{ pluginId: string }>()
 const emit = defineEmits<{ close: [], installed: [report: InstallReport] }>()
@@ -84,9 +82,8 @@ const preview = ref<InstallPreviewDto>()
 const error = ref<Failure>()
 const loading = ref(false)
 const installing = ref(false)
-const visible = useDialogVisibility(ref(true), 40, () => {
-  if (!installing.value)
-    emit('close')
+const { visible, close, leave, finishClose } = useAnimatedDialog(40, () => emit('close'), {
+  canClose: () => !installing.value
 })
 let revision = 0
 onScopeDispose(() => revision++)
@@ -117,7 +114,7 @@ async function install(): Promise<void> {
     return
   installing.value = false
   if (answer.ok)
-    emit('installed', answer.value)
+    leave(() => emit('installed', answer.value))
   else
     error.value = answer.failure
 }

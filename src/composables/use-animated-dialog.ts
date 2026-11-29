@@ -1,0 +1,48 @@
+import type { Ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useDialogVisibility } from '../stores/dialogs'
+
+interface DialogOptions {
+  requested?: Ref<boolean>
+  canClose?: () => boolean
+}
+
+export function useAnimatedDialog(priority: number, onClose: () => void, options: DialogOptions = {}) {
+  const requested = options.requested ?? ref(true)
+  const closing = ref(false)
+  const active = useDialogVisibility(requested, priority, close)
+  const visible = computed(() => active.value && !closing.value)
+  let complete: (() => void) | undefined
+
+  watch(requested, (open) => {
+    if (!open) {
+      closing.value = false
+      complete = undefined
+    }
+  }, { flush: 'sync' })
+
+  function close(): void {
+    if (options.canClose?.() !== false)
+      leave(onClose)
+  }
+
+  function leave(after: () => void): void {
+    if (closing.value)
+      return
+    if (!active.value) {
+      after()
+      return
+    }
+    // Keep the request at its current priority until Ant Design finishes the exit.
+    complete = after
+    closing.value = true
+  }
+
+  function finishClose(): void {
+    const after = complete
+    complete = undefined
+    after?.()
+  }
+
+  return { visible, close, leave, finishClose }
+}

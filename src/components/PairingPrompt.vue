@@ -1,5 +1,5 @@
 <template>
-  <AModal v-if="pairing.visible" :open="visible" :width="420" :title="messages.devices.pairingWith(pairing.peerName)" :footer="null" :closable="!pairing.busy" :mask-closable="false" @cancel="pairing.close">
+  <AppDialog v-slot="{ isDrawer }" :open="visible" :width="420" :title="messages.devices.pairingWith(pairing.peerName)" :closable="!pairing.busy" :mask-closable="canDismissOutcome" :keyboard="!pairing.busy" @cancel="pairing.close">
     <div class="stack gap-4" aria-live="polite">
       <template v-if="pairing.snapshot.phase === 'asked' && pairing.snapshot.ask">
         <p class="text-base m-0">
@@ -38,23 +38,25 @@
         <AButton v-if="pairing.snapshot.phase === 'waiting'" :loading="pairing.busy" :disabled="pairing.busy" @click="pairing.cancel">
           {{ messages.devices.pairingWithdraw }}
         </AButton>
-        <AButton v-else type="primary" :disabled="pairing.busy" @click="pairing.close">
+        <AButton v-else-if="!isDrawer" type="primary" :disabled="pairing.busy" @click="pairing.close">
           {{ messages.devices.pairingClose }}
         </AButton>
       </div>
     </div>
-  </AModal>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
-import { Button as AButton, Modal as AModal } from 'ant-design-vue'
+import { Button as AButton } from 'ant-design-vue'
 import { computed } from 'vue'
 import { messages } from '../messages'
 import { useDialogVisibility } from '../stores/dialogs'
 import { usePairingStore } from '../stores/pairing'
+import AppDialog from './AppDialog.vue'
 import ErrorNotice from './ErrorNotice.vue'
 
 const pairing = usePairingStore()
+const canDismissOutcome = computed(() => !pairing.busy && pairing.snapshot.phase !== 'asked' && pairing.snapshot.phase !== 'waiting')
 const visible = useDialogVisibility(computed(() => pairing.visible), 100, () => {
   void pairing.close()
 })

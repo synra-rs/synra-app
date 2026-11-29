@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import type { PluginSnapshot, SyncPlanDto } from '@synra/protocol'
+import type { PluginSnapshot, SyncPlanDto, SyncReport } from '@synra/protocol'
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
 import PluginSync from '@/components/plugins/plugin-sync.vue'
+import { finishDialogExit } from '../../components/dialog-motion.testkit'
 
 type PluginProps = InstanceType<typeof PluginSync>['$props']
 beforeEach(() => setActivePinia(createPinia()))
@@ -163,21 +164,25 @@ it('drops a plan that arrives after the plugin version changed', async () => {
   }
 })
 
-it('keeps the panel shut while a send is in flight', async () => {
-  // A close mid-send would leave the report unread and the operation running with no way to see it finish.
-  //
-  // `sending` is read from `operations.busy`, not from whether `run` has resolved — so the busy entry is what has to be
-  // set here. A mock that only returns a pending promise leaves `sending` false and the test would pass on a component
-  // that never checked it.
-  // ★ `operations.ts` builds this as `reactive(new Map())`, and that is what makes `sending` a live computed. A plain
-  //   `Map` in the mock would leave every derived value frozen at its first read — the test would then pass on a
-  //   component that never consulted `busy` at all.
+it('closes during a send and shows the result when reopened', async () => {
   const busy = reactive(new Map<string, string>())
+  let resolveSend!: (report: SyncReport) => void
+  const pending = new Promise<SyncReport>((resolve) => {
+    resolveSend = resolve
+  })
   const run = vi.fn(async (_id: string, kind: string) => {
     if (kind === 'syncPlan')
       return { ok: true, value: PLAN }
     busy.set('demo', 'syncRun')
-    return new Promise(() => {})
+    try {
+      return {
+        ok: true,
+        value: await pending
+      }
+    }
+    finally {
+      busy.delete('demo')
+    }
   })
   const wrapper = mount(PluginSync, {
     props: {
@@ -188,17 +193,33 @@ it('keeps the panel shut while a send is in flight', async () => {
   })
   try {
     await flushPromises()
-    await wrapper.findAll('button')[0]!.trigger('click')
+    const trigger = wrapper.get('button')
+    await trigger.trigger('click')
     await flushPromises()
 
-    const start = new DOMWrapper(document.body).findAll('button').find(button => button.text() === 'Start sync')!
+    const body = new DOMWrapper(document.body)
+    const start = body.findAll('button').find(button => button.text() === 'Start sync')!
     await start.trigger('click')
     await flushPromises()
 
     const modal = wrapper.findComponent({ name: 'AModal' })
-    expect(modal.props('closable'), 'a send was closable').toBe(false)
-    expect(modal.props('maskClosable'), 'a send could be dismissed by the mask').toBe(false)
-    expect(modal.props('keyboard'), 'a send could be dismissed with Escape').toBe(false)
+    expect(busy.get('demo')).toBe('syncRun')
+    expect(modal.props('closable')).toBe(true)
+    expect(modal.props('maskClosable')).toBe(true)
+    expect(modal.props('keyboard')).toBe(true)
+    const close = body.findAll('button').find(button => button.text() === 'Close')!
+    await close.trigger('click')
+    expect(modal.props('open')).toBe(false)
+
+    resolveSend({ updated: 1, unchanged: 1, failures: [] })
+    await flushPromises()
+    expect(modal.props('open')).toBe(false)
+    await finishDialogExit(wrapper)
+    await trigger.trigger('click')
+    await flushPromises()
+    expect(modal.props('open')).toBe(true)
+    expect(body.find('[data-sync-report]').exists()).toBe(true)
+    expect(run.mock.calls.map(([, kind]) => kind)).toEqual(['syncPlan', 'syncRun'])
   }
   finally {
     wrapper.unmount()

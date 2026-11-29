@@ -38,26 +38,26 @@
     <p v-if="plugin.updateCheckedAtMs !== undefined" class="text-sm text-ink-dim m-0">
       {{ messages.plugins.lastChecked.replace('{time}', formatDateTime(plugin.updateCheckedAtMs)) }}
     </p>
-    <details v-if="quotaRows(plugin.health).length" class="text-sm">
-      <summary class="synra-choice text-ink-dim min-h-8 cursor-pointer">
-        {{ messages.plugins.allLimits }}
-      </summary>
+    <DetailsButton v-if="quotas.length" :title="messages.plugins.allLimits" :priority="25">
       <dl class="m-0 pt-2 gap-2 grid grid-cols-[auto_minmax(0,1fr)]">
-        <template v-for="row in quotaRows(plugin.health)" :key="row.label">
+        <template v-for="row in quotas" :key="row.label">
           <dt>{{ row.label }}</dt><dd class="m-0">
             {{ row.value }}
           </dd>
         </template>
       </dl>
-    </details>
+    </DetailsButton>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { PluginSnapshot } from '@synra/protocol'
+import { computed } from 'vue'
 import { quotaRows } from '../../features/plugins/quota'
 import { messages } from '../../messages'
 import { formatDateTime } from '../../utils/locale-format'
+import DetailsButton from '../DetailsButton.vue'
 
-defineProps<{ plugin: PluginSnapshot }>()
+const props = defineProps<{ plugin: PluginSnapshot }>()
+const quotas = computed(() => quotaRows(props.plugin.health))
 </script>
