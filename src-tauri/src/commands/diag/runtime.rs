@@ -131,6 +131,7 @@ pub fn diag_crash_dismiss(state: &AppState) -> Result<(), IpcError> {
 // percent, which is the only precision a "how busy is this process" gauge can use anyway.
 #[allow(clippy::cast_possible_truncation)]
 pub fn diag_metrics(state: &AppState) -> Result<synra_observe::metrics::MetricsSnapshot, IpcError> {
+    sample_plugin_data(state);
     // ★ Sampled at read rather than written by the store: the file grows while the process runs, and no single write
     // point knows the final size. A missing file is zero — an in-memory database, or a database not yet created.
     let size = std::fs::metadata(state.paths.db_path()).map_or(0, |metadata| metadata.len());
@@ -183,6 +184,38 @@ pub fn diag_metrics(state: &AppState) -> Result<synra_observe::metrics::MetricsS
             .unwrap_or(i64::MAX),
     );
     Ok(state.metrics.snapshot())
+}
+
+fn sample_plugin_data(state: &AppState) {
+    let Ok(plugins) = state.db().plugins() else {
+        return;
+    };
+    // Read the installed IDs first so filesystem traversal holds neither the database nor plugin engine lock.
+    for plugin in plugins {
+        let bytes = directory_size(&state.paths.plugin_sandbox_dir(&plugin.plugin_id));
+        let key = synra_observe::metrics::SeriesKey::new(
+            "plugin_data_bytes",
+            [("plugin".to_owned(), plugin.plugin_id)],
+        );
+        state
+            .metrics
+            .gauge_set(&key, i64::try_from(bytes).unwrap_or(i64::MAX));
+    }
+}
+
+/// Counts readable files recursively. An absent or unreadable directory contributes zero bytes.
+fn directory_size(root: &std::path::Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .map(|entry| match entry.file_type() {
+            Ok(kind) if kind.is_dir() => directory_size(&entry.path()),
+            Ok(_) => entry.metadata().map_or(0, |metadata| metadata.len()),
+            Err(_) => 0,
+        })
+        .fold(0u64, u64::saturating_add)
 }
 
 /// The one place a database or filesystem failure becomes an `IpcError`.

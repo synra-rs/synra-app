@@ -132,9 +132,8 @@ fn listing_plugins_sets_the_installed_and_active_gauges() {
 }
 
 #[test]
-fn listing_plugins_reports_the_bytes_each_sandbox_holds() {
-    // ★ The storage group's per-plugin gauge: the design names it, and nothing measured it. Nested files are in the
-    // fixture because a top-level-only walk would pass a test that only wrote one file at the root.
+fn sandbox_size_is_sampled_by_diagnostics_instead_of_the_plugin_list() {
+    // Nested files verify that diagnostics still account for the whole sandbox.
     use synra_observe::metrics::Value;
 
     let (_root, state) = installed();
@@ -145,11 +144,12 @@ fn listing_plugins_reports_the_bytes_each_sandbox_holds() {
 
     let _ = plugins_list(&state).expect("the list");
 
+    let key = "plugin_data_bytes{plugin=@synra-plugin/chat}";
+    assert_eq!(state.metrics.snapshot().get(key), None);
     assert_eq!(
-        state
-            .metrics
-            .snapshot()
-            .get("plugin_data_bytes{plugin=@synra-plugin/chat}"),
+        crate::commands::diag::diag_metrics(&state)
+            .expect("metrics")
+            .get(key),
         Some(&Value::Gauge(15))
     );
 }

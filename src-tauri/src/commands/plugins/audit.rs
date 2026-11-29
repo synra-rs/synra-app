@@ -182,22 +182,3 @@ pub(crate) fn record_install(state: &AppState, stage: &str, result: &str) {
             ],
         ));
 }
-
-/// The bytes under a directory, or zero when it cannot be read.
-///
-/// ★ Errors become zero rather than failing the list: a size is a diagnostic, and a plugin whose sandbox is unreadable is
-/// still a plugin the list can describe. A directory that does not exist is zero too — "no data yet" and "no permission"
-/// are the same number here, and the gauge is not the place to tell them apart.
-pub(crate) fn directory_size(root: &std::path::Path) -> u64 {
-    let Ok(entries) = std::fs::read_dir(root) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .map(|entry| match entry.file_type() {
-            Ok(kind) if kind.is_dir() => directory_size(&entry.path()),
-            Ok(_) => entry.metadata().map_or(0, |metadata| metadata.len()),
-            Err(_) => 0,
-        })
-        .fold(0u64, u64::saturating_add)
-}

@@ -29,19 +29,6 @@ pub fn plugins_list(state: &AppState) -> Result<Vec<PluginSnapshot>, IpcError> {
         active,
     );
 
-    // ★ Each plugin's sandbox size, as a gauge per plugin. Sampled where the list is read, because the directory grows
-    // while the process runs and there is no single write to hook: a plugin's data is whatever it left on disk.
-    for row in &rows {
-        let bytes = directory_size(&state.paths.plugin_sandbox_dir(&row.plugin_id));
-        state.metrics.gauge_set(
-            &synra_observe::metrics::SeriesKey::new(
-                "plugin_data_bytes",
-                [("plugin".to_owned(), row.plugin_id.clone())],
-            ),
-            i64::try_from(bytes).unwrap_or(i64::MAX),
-        );
-    }
-
     // ★ One lock for the whole list.
     //
     // Taking it once per row would make a twenty-plugin list take the lock twenty times, and a plugin that compiles

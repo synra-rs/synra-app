@@ -36,8 +36,8 @@ mod list;
 
 #[cfg(test)]
 pub(crate) use audit::{AUDIT_RETENTION_KEY, record_card};
-pub(crate) use audit::{directory_size, prune_audit, record_install};
 pub use audit::{plugins_audit, plugins_audit_clear};
+pub(crate) use audit::{prune_audit, record_install};
 pub(crate) use catalog::announce_updated;
 pub use catalog::{
     plugins_catalog_search, plugins_check_update, plugins_preview, plugins_update, plugins_updates,
