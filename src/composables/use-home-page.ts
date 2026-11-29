@@ -1,4 +1,4 @@
-import type { IntentCandidate, IntentRetry, IntentSnapshot, IpcError, ReceivedFile, TransferSnapshot } from '@synra/protocol'
+import type { IntentCandidate, IntentRetry, IntentSnapshot, IpcError, TransferSnapshot } from '@synra/protocol'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref, watch } from 'vue'
 import { kernel } from '../app/kernel'
@@ -17,10 +17,9 @@ export function useHomePage() {
   const settings = useSettingsStore()
   const askBeforeCancel = computed(() => settings.value('transfers.confirmCancel') !== false)
   const intentsStore = useIntentsStore()
-  const { transfers } = storeToRefs(intentsStore)
+  const { received, transfers } = storeToRefs(intentsStore)
   const intents = computed(() => [...intentsStore.intents].sort((a, b) => taskPriority(a) - taskPriority(b)))
   const error = ref<IpcError>()
-  const received = ref<readonly ReceivedFile[]>([])
   const loaded = ref(false)
   const hasActivity = computed(() => !!(intents.value.length || transfers.value.length || received.value.length))
   function reportReadFailure(command: string, failure: IpcError): void {
@@ -37,10 +36,8 @@ export function useHomePage() {
     console.warn(`Synra home ${command}`, failure.code, detailOf(failure.params) ?? failure.message)
   }
   async function refreshReceived(): Promise<void> {
-    const answer = await kernel.call<readonly ReceivedFile[]>('transfer_received')
-    if (answer.ok)
-      received.value = answer.value
-    else
+    const answer = await intentsStore.readReceived(kernel, true)
+    if (!answer.ok)
       reportReadFailure('transfer_received', answer.error)
   }
   const notices = useNoticesStore()
@@ -81,14 +78,10 @@ export function useHomePage() {
   async function load(): Promise<void> {
     error.value = undefined
     const [intentAnswer, transferAnswer, receivedAnswer] = await Promise.all([
-      kernel.call<readonly IntentSnapshot[]>('intent_list'),
-      kernel.call<readonly TransferSnapshot[]>('transfer_list'),
-      kernel.call<readonly ReceivedFile[]>('transfer_received')
+      intentsStore.readIntents(kernel, true),
+      intentsStore.readTransfers(kernel, true),
+      intentsStore.readReceived(kernel, true)
     ])
-    if (intentAnswer.ok && transferAnswer.ok)
-      intentsStore.applySnapshot({ intents: intentAnswer.value, transfers: transferAnswer.value })
-    if (receivedAnswer.ok)
-      received.value = receivedAnswer.value
     if (!intentAnswer.ok)
       reportReadFailure('intent_list', intentAnswer.error)
     else if (!transferAnswer.ok)

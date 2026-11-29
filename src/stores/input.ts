@@ -1,5 +1,5 @@
 import type { InputSnapshot, IpcError, KernelEvent } from '@synra/protocol'
-import type { KernelClient } from '../ipc/client'
+import type { CallResult, KernelClient } from '../ipc/client'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { kernel } from '../app/kernel'
@@ -20,11 +20,12 @@ export const useInputStore = defineStore('input', () => {
     return true
   }
 
-  async function read(client: KernelClient = kernel): Promise<void> {
+  async function read(client: KernelClient = kernel): Promise<CallResult<InputSnapshot>> {
     const ticket = ++revision
     const answer = await client.call<InputSnapshot>('devices_input_snapshot')
     if (answer?.ok && ticket === revision)
       snapshot.value = answer.value
+    return answer
   }
 
   async function decide(allow: boolean): Promise<void> {

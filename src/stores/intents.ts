@@ -14,54 +14,60 @@
  * store has, so a caller can treat the two alike.
  */
 
-import type { IntentSnapshot, KernelEvent, TransferSnapshot } from '@synra/protocol'
+import type { IntentSnapshot, KernelEvent, ReceivedFile, TransferSnapshot } from '@synra/protocol'
 import type { CallResult, KernelClient } from '../ipc/client'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { createSnapshotReader } from './snapshot-reader'
 
 export const useIntentsStore = defineStore('intents', () => {
-  let transferRevision = 0
-  let latestTransferRead = 0
   /** Intents that have arrived and are not finished, in the order the kernel first reported them. */
   const intents = ref<readonly IntentSnapshot[]>([])
 
   /** Transfers in flight, by identifier. */
   const transfers = ref<readonly TransferSnapshot[]>([])
+  const received = ref<readonly ReceivedFile[]>([])
+  const intentReader = createSnapshotReader<readonly IntentSnapshot[]>(items => intents.value = [...items])
+  const transferReader = createSnapshotReader<readonly TransferSnapshot[]>(items => transfers.value = [...items])
+  const receivedReader = createSnapshotReader<readonly ReceivedFile[]>(items => received.value = [...items])
 
   /** Replaces the whole picture, for the first read after startup. */
   function applySnapshot(next: { intents: readonly IntentSnapshot[], transfers: readonly TransferSnapshot[] }): void {
-    transferRevision++
+    intentReader.invalidate()
+    transferReader.invalidate()
     intents.value = [...next.intents]
     transfers.value = [...next.transfers]
   }
 
-  /** A manual recovery read cannot restore a request that a newer event already finished. */
-  async function readTransfers(client: Pick<KernelClient, 'call'>): Promise<CallResult<readonly TransferSnapshot[]>> {
-    const ticket = ++latestTransferRead
-    const started = transferRevision
-    const answer = await client.call<readonly TransferSnapshot[]>('transfer_list')
-    if (answer.ok && ticket === latestTransferRead && started === transferRevision) {
-      transferRevision++
-      transfers.value = [...answer.value]
-    }
-    return answer
+  function readIntents(client: Pick<KernelClient, 'call'>, afterChange = false): Promise<CallResult<readonly IntentSnapshot[]>> {
+    return intentReader.read(() => client.call<readonly IntentSnapshot[]>('intent_list'), afterChange)
+  }
+
+  function readTransfers(client: Pick<KernelClient, 'call'>, afterChange = false): Promise<CallResult<readonly TransferSnapshot[]>> {
+    return transferReader.read(() => client.call<readonly TransferSnapshot[]>('transfer_list'), afterChange)
+  }
+
+  function readReceived(client: Pick<KernelClient, 'call'>, afterChange = false): Promise<CallResult<readonly ReceivedFile[]>> {
+    return receivedReader.read(() => client.call<readonly ReceivedFile[]>('transfer_received'), afterChange)
   }
 
   /** Applies one event. Answers whether this store knew what it was. */
   function apply(event: KernelEvent): boolean {
     switch (event.type) {
       case 'intentUpdated':
+        intentReader.invalidate()
         intents.value = upsert(intents.value, event.payload, intent => intent.intentId)
         return true
       case 'intentFinished':
+        intentReader.invalidate()
         intents.value = intents.value.filter(intent => intent.intentId !== event.payload.intentId)
         return true
       case 'transferUpdated':
-        transferRevision++
+        transferReader.invalidate()
         transfers.value = upsert(transfers.value, event.payload, transfer => transfer.transferId)
         return true
       case 'transferFinished':
-        transferRevision++
+        transferReader.invalidate()
         transfers.value = transfers.value.filter(transfer => transfer.transferId !== event.payload.transferId)
         return true
       default:
@@ -77,9 +83,12 @@ export const useIntentsStore = defineStore('intents', () => {
   return {
     apply,
     applySnapshot,
+    readIntents,
     readTransfers,
+    readReceived,
     intent,
     intents,
+    received,
     transfers
   }
 })

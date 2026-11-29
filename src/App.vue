@@ -25,7 +25,6 @@
 </template>
 
 <script setup lang="ts">
-import type { DevicesSnapshot } from '@synra/protocol'
 import { synraAntdTheme } from '@synra/theme/antd'
 import { message as antdMessage, ConfigProvider } from 'ant-design-vue'
 import enUS from 'ant-design-vue/es/locale/en_US'
@@ -85,20 +84,15 @@ useHostBack(environment, router, () => {
 })
 
 onMounted(() => {
-  let active = true
   const stopLocaleSync = watchSystemLocale()
   const preventContextMenu = (event: MouseEvent): void => event.preventDefault()
   document.addEventListener('contextmenu', preventContextMenu)
   stopStartup = () => {
-    active = false
     stopLocaleSync()
     document.removeEventListener('contextmenu', preventContextMenu)
   }
 
-  void kernel.call<DevicesSnapshot>('devices_snapshot').then((answer) => {
-    if (active && answer.ok)
-      devices.applySnapshot(answer.value)
-  }).catch((error: unknown) => console.warn('Synra device snapshot', error))
+  void devices.read(kernel).catch((error: unknown) => console.warn('Synra device snapshot', error))
   void settings.read(kernel).catch((error: unknown) => console.warn('Synra settings', error))
 })
 onUnmounted(() => stopStartup?.())

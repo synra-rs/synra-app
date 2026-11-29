@@ -241,7 +241,7 @@ async function installed(report: InstallReport): Promise<void> {
   library.note = messages.plugins.workflow.installedHelp
   library.warnings = report.warnings ?? []
   await Promise.all([
-    library.load(),
+    library.load(true),
     publishers.read()
   ])
   consentPluginId.value = report.pluginId

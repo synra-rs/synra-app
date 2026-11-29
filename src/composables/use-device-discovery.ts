@@ -1,4 +1,4 @@
-import type { DevicesSnapshot, IpcError, ScanOptions } from '@synra/protocol'
+import type { IpcError, ScanOptions } from '@synra/protocol'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { kernel } from '../app/kernel'
 import { messages } from '../messages'
@@ -7,38 +7,23 @@ import { useDevicesStore } from '../stores/devices'
 export function useDeviceDiscovery() {
   const devices = useDevicesStore()
   let disposed = false
-  let readRevision = 0
-  let reading: Promise<boolean> | undefined
   const snapshotError = ref<IpcError>()
   const refreshing = ref(false)
   const ready = ref(devices.identity !== undefined)
-  function refresh(): Promise<boolean> {
-    readRevision += 1
-    if (reading)
-      return reading
+  async function refresh(): Promise<boolean> {
     refreshing.value = true
-    reading = readLatest().finally(() => {
-      reading = undefined
-      refreshing.value = false
-    })
-    return reading
-  }
-  async function readLatest(): Promise<boolean> {
-    while (true) {
+    try {
+      const answer = await devices.read(kernel, true)
       if (disposed)
         return false
-      const revision = readRevision
-      const answer = await kernel.call<DevicesSnapshot>('devices_snapshot')
-      if (disposed)
-        return false
-      if (revision !== readRevision)
-        continue
       snapshotError.value = answer.ok ? undefined : answer.error
       if (!answer.ok)
         return false
-      devices.applySnapshot(answer.value)
       ready.value = true
       return true
+    }
+    finally {
+      refreshing.value = false
     }
   }
 
@@ -146,7 +131,6 @@ export function useDeviceDiscovery() {
   })
   onScopeDispose(() => {
     disposed = true
-    readRevision += 1
   })
   return {
     snapshotError,

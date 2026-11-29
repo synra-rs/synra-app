@@ -8,7 +8,7 @@
 
 import type { IntentSnapshot, TransferSnapshot } from '@synra/protocol'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KernelClient } from '@/ipc/client'
 import { useIntentsStore } from '@/stores/intents'
@@ -119,9 +119,9 @@ describe('the intents store', () => {
       ],
       transfers: [row]
     })
-    let finish!: (value: unknown) => void
+    const finishes: ((value: unknown) => void)[] = []
     const client = new KernelClient({
-      invoke: () => new Promise((resolve) => { finish = resolve }),
+      invoke: () => new Promise((resolve) => { finishes.push(resolve) }),
       listen: async () => () => {}
     })
     const read = store.readTransfers(client)
@@ -129,13 +129,16 @@ describe('the intents store', () => {
       type: 'transferFinished',
       payload: { transferId: 'first' }
     })
-    finish([row])
+    finishes[0]!([row])
+    await vi.waitFor(() => expect(finishes).toHaveLength(2))
+    expect(store.transfers).toEqual([])
+    finishes[1]!([])
     await read
     expect(store.transfers).toEqual([])
     expect(store.intents.map(entry => entry.intentId)).toEqual(['task'])
   })
 
-  it('applies only the latest recovery read and leaves state intact on refusal', async () => {
+  it('shares a transfer snapshot read and leaves state intact on refusal', async () => {
     const store = useIntentsStore()
     const finishes: ((value: unknown) => void)[] = []
     const client = new KernelClient({
@@ -144,17 +147,14 @@ describe('the intents store', () => {
     })
     const first = store.readTransfers(client)
     const second = store.readTransfers(client)
-    finishes[1]!([
+    expect(finishes).toHaveLength(1)
+    finishes[0]!([
       transfer('new')
     ])
-    await second
-    finishes[0]!([
-      transfer('old')
-    ])
-    await first
+    await Promise.all([first, second])
     expect(store.transfers.map(entry => entry.transferId)).toEqual(['new'])
     const refused = store.readTransfers(client)
-    finishes[2]!({ code: 'timeout', message: 'error.timeout', retryable: true })
+    finishes[1]!({ code: 'timeout', message: 'error.timeout', retryable: true })
     expect(await refused).toMatchObject({ ok: false })
     expect(store.transfers.map(entry => entry.transferId)).toEqual(['new'])
   })

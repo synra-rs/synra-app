@@ -33,11 +33,12 @@ export const usePairingStore = defineStore('pairing', () => {
     return true
   }
 
-  async function read(client: KernelClient = kernel): Promise<void> {
+  async function read(client: KernelClient = kernel): Promise<CallResult<PairingSnapshot>> {
     const before = revision
     const answer = await client.call<PairingSnapshot>('devices_pairing_snapshot')
     if (answer.ok && before === revision)
       update(answer.value)
+    return answer
   }
 
   async function perform(operation: () => Promise<CallResult<PairingSnapshot>>): Promise<boolean> {

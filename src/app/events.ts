@@ -9,18 +9,10 @@
  *
  * # What it wires
  *
- * The kernel emits on one channel (`KERNEL_EVENT_CHANNEL`). The dispatcher judges each envelope by its sequence
- * number — apply, ignore a repeat, or re-read a snapshot — and routes what it applies to a handler here. The device
- * store is the only store with an `apply(event)` today, so it is the only one registered.
- *
- * # Why an unhandled kind re-reads
- *
- * Because an interface that predates the kernel it is talking to cannot know what changed. Silently dropping the event
- * would leave a page that looks current and is not — which is the failure the sequence tracker exists to make visible.
- * The cost is one snapshot call per unknown event, which is what "I am out of date" costs.
+ * The dispatcher keeps one sequence for the kernel channel. A gap requires a new snapshot for every stateful store.
  */
 
-import type { DevicesSnapshot, SequencedKernelEvent } from '@synra/protocol'
+import type { SequencedKernelEvent } from '@synra/protocol'
 
 import type { KernelClient } from '../ipc/client'
 import { publishWireLine } from '../debug/wire-stream'
@@ -53,32 +45,61 @@ export async function startEvents(client: KernelClient = kernel): Promise<Starte
   const devices = useDevicesStore()
   const pairing = usePairingStore()
   const input = useInputStore()
-  let devicesReadRevision = 0
-
-  /**
-   * Re-reads the device snapshot and marks the picture whole again.
-   *
-   * A **declaration**, not an arrow const, and it takes the dispatcher explicitly: the refresh callback is created with
-   * the dispatcher, so a closure over it would read a binding that does not exist yet — correct at call time, and the
-   * kind of "works but reads as a bug" that a linter is right to flag. Passing it in says what the dependency is.
-   *
-   * A failed re-read leaves the picture stale on purpose: `snapshotTaken` marks it whole again, and marking a picture
-   * whole when the call failed is the silent-staleness failure the sequence tracker exists to make visible.
-   */
-  async function reread(client: KernelClient, devices: ReturnType<typeof useDevicesStore>, dispatcher: EventDispatcher): Promise<void> {
-    const revision = ++devicesReadRevision
-    const answer = await client.call<DevicesSnapshot>('devices_snapshot', {})
-    if (!answer.ok || revision !== devicesReadRevision)
-      return
-    devices.applySnapshot(answer.value)
-    dispatcher.snapshotTaken()
-  }
+  const plugins = usePluginsStore()
+  const settings = useSettingsStore()
+  const intents = useIntentsStore()
+  const snapshotReads = [
+    () => devices.read(client, true),
+    () => pairing.read(client),
+    () => input.read(client),
+    () => plugins.read(client, true),
+    () => settings.read(client),
+    () => intents.readIntents(client, true),
+    () => intents.readTransfers(client, true),
+    () => intents.readReceived(client, true)
+  ]
+  let outstanding = snapshotReads
+  let recoveryGeneration = 0
+  let recovering = false
+  let stopped = false
+  let retry: ReturnType<typeof setTimeout> | undefined
 
   const dispatcher = new EventDispatcher(() => {
-    void reread(client, devices, dispatcher)
-    void pairing.read(client)
-    void input.read(client)
+    recoveryGeneration++
+    outstanding = snapshotReads
+    if (!recovering && retry === undefined)
+      void recover()
   })
+
+  async function recover(): Promise<void> {
+    const started = recoveryGeneration
+    recovering = true
+    const reads = outstanding
+    const answers = await Promise.allSettled(reads.map(read => read()))
+    recovering = false
+    if (stopped)
+      return
+    if (started === recoveryGeneration) {
+      outstanding = reads.filter((_, index) => {
+        const answer = answers[index]
+        return answer?.status !== 'fulfilled' || !answer.value.ok
+      })
+    }
+    if (!outstanding.length) {
+      dispatcher.snapshotTaken()
+      return
+    }
+    // A second gap invalidates the whole round. Retry failed reads without a flood of IPC calls.
+    if (started !== recoveryGeneration || dispatcher.isStale) {
+      const delay = started === recoveryGeneration
+        ? 1000
+        : 0
+      retry = setTimeout(() => {
+        retry = undefined
+        void recover()
+      }, delay)
+    }
+  }
 
   dispatcher.on('deviceCardUpdated', (event) => {
     devices.apply(event)
@@ -89,12 +110,12 @@ export async function startEvents(client: KernelClient = kernel): Promise<Starte
   // A scan is not a device: its progress is a transient the page reads from the scan state it already asked for, so the
   // response is to re-read rather than to model a second copy of it here.
   dispatcher.on('scanUpdated', () => {
-    void reread(client, devices, dispatcher)
+    void devices.read(client, true)
   })
   dispatcher.on('pairingUpdated', (event) => {
     pairing.apply(event)
     if (event.payload.phase === 'done')
-      void reread(client, devices, dispatcher)
+      void devices.read(client, true)
   })
   dispatcher.on('inputUpdated', event => input.apply(event))
 
@@ -102,7 +123,6 @@ export async function startEvents(client: KernelClient = kernel): Promise<Starte
   // store recognised the event, and a `false` here is a bug in this file rather than a missed event — every kind the
   // store knows is registered above, so the dispatcher's "unknown kind" path stays for kinds *this build* lacks.
   // ★ A plugin card arrives with the event, so the plugins page no longer re-reads the list to show it.
-  const plugins = usePluginsStore()
   dispatcher.on('pluginUpdated', (event) => {
     plugins.apply(event)
   })
@@ -113,12 +133,10 @@ export async function startEvents(client: KernelClient = kernel): Promise<Starte
   })
 
   // A configuration change carries the whole picture, so it is applied rather than re-read.
-  const settings = useSettingsStore()
   dispatcher.on('configUpdated', (event) => {
     settings.apply(event)
   })
 
-  const intents = useIntentsStore()
   dispatcher.on('intentUpdated', (event) => {
     intents.apply(event)
   })
@@ -148,6 +166,10 @@ export async function startEvents(client: KernelClient = kernel): Promise<Starte
 
   return {
     dispatcher,
-    stop: async () => stop()
+    stop: async () => {
+      stopped = true
+      clearTimeout(retry)
+      stop()
+    }
   }
 }

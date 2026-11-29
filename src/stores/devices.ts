@@ -29,6 +29,7 @@ import type {
 import type { CallResult, KernelClient } from '../ipc/client'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { createSnapshotReader } from './snapshot-reader'
 
 export const useDevicesStore = defineStore('devices', () => {
   let identityRevision = 0
@@ -53,9 +54,11 @@ export const useDevicesStore = defineStore('devices', () => {
    * per request.
    */
   const byId = computed(() => new Map(cards.value.map(card => [card.deviceId, card])))
+  const snapshotReader = createSnapshotReader(applySnapshot)
 
   /** Records a whole snapshot, which is what the interface asks for after a gap. */
   function applySnapshot(snapshot: DevicesSnapshot): void {
+    snapshotReader.invalidate()
     identityRevision++
     // Replaced rather than merged: a snapshot is the kernel's complete answer, so a card the snapshot does not carry
     // is one that is gone. Merging would keep a device the user has removed until the interface restarted.
@@ -64,12 +67,17 @@ export const useDevicesStore = defineStore('devices', () => {
     identity.value = snapshot.identity
   }
 
+  function read(client: Pick<KernelClient, 'call'>, afterChange = false): Promise<CallResult<DevicesSnapshot>> {
+    return snapshotReader.read(() => client.call<DevicesSnapshot>('devices_snapshot', {}), afterChange)
+  }
+
   /** Keep page and shell on the same identity; late reads cannot replace a newer snapshot or read. */
   async function readIdentity(client: Pick<KernelClient, 'call'>): Promise<CallResult<IdentitySnapshot>> {
     const ticket = ++identityRead
     const revision = identityRevision
     const answer = await client.call<IdentitySnapshot>('identity_get')
     if (answer.ok && ticket === identityRead && revision === identityRevision) {
+      snapshotReader.invalidate()
       identityRevision++
       identity.value = answer.value
     }
@@ -81,6 +89,7 @@ export const useDevicesStore = defineStore('devices', () => {
 
   /** Records one device, adding it when it is new. */
   function upsert(card: DeviceCard): void {
+    snapshotReader.invalidate()
     const at = cards.value.findIndex(existing => existing.deviceId === card.deviceId)
     if (at >= 0) {
       const next = cards.value.slice()
@@ -93,6 +102,7 @@ export const useDevicesStore = defineStore('devices', () => {
 
   /** Records that a device is gone. */
   function remove(deviceId: string): void {
+    snapshotReader.invalidate()
     cards.value = cards.value.filter(card => card.deviceId !== deviceId)
   }
 
@@ -109,6 +119,7 @@ export const useDevicesStore = defineStore('devices', () => {
     const existing = next[at]
     if (!existing)
       return
+    snapshotReader.invalidate()
     next[at] = transfer === undefined
       ? withoutTransfer(existing)
       : { ...existing, transfer }
@@ -142,6 +153,7 @@ export const useDevicesStore = defineStore('devices', () => {
         remove(event.payload.deviceId)
         return true
       case 'scanUpdated':
+        snapshotReader.invalidate()
         scan.value = event.payload
         return true
       default:
@@ -154,6 +166,7 @@ export const useDevicesStore = defineStore('devices', () => {
     scanning,
     scan,
     identity,
+    read,
     readIdentity,
     byId,
     paired,

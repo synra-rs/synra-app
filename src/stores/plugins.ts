@@ -15,16 +15,24 @@
  */
 
 import type { KernelEvent, PluginSnapshot } from '@synra/protocol'
+import type { CallResult, KernelClient } from '../ipc/client'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { createSnapshotReader } from './snapshot-reader'
 
 export const usePluginsStore = defineStore('plugins', () => {
   /** Installed plugins, in the order the kernel first reported them. */
   const plugins = ref<readonly PluginSnapshot[]>([])
+  const snapshotReader = createSnapshotReader(applySnapshot)
 
   /** Replaces the whole picture, for the read after startup. */
   function applySnapshot(next: readonly PluginSnapshot[]): void {
+    snapshotReader.invalidate()
     plugins.value = [...next]
+  }
+
+  function read(client: Pick<KernelClient, 'call'>, afterChange = false): Promise<CallResult<readonly PluginSnapshot[]>> {
+    return snapshotReader.read(() => client.call<readonly PluginSnapshot[]>('plugins_list'), afterChange)
   }
 
   /** Applies one event. Answers whether this store knew what it was. */
@@ -42,6 +50,7 @@ export const usePluginsStore = defineStore('plugins', () => {
    * plugin was enabled would move every card the user was not looking at.
    */
   function upsert(card: PluginSnapshot): void {
+    snapshotReader.invalidate()
     const at = plugins.value.findIndex(plugin => plugin.pluginId === card.pluginId)
     plugins.value = at < 0
       ? [...plugins.value, card]
@@ -52,6 +61,7 @@ export const usePluginsStore = defineStore('plugins', () => {
 
   /** Drops a card, for the one path with no event — a successful uninstall. */
   function forget(pluginId: string): void {
+    snapshotReader.invalidate()
     plugins.value = plugins.value.filter(plugin => plugin.pluginId !== pluginId)
   }
 
@@ -68,6 +78,7 @@ export const usePluginsStore = defineStore('plugins', () => {
    * plugin is still active. The explanation is the ladder's own sentence, not one this store invents.
    */
   function markHealth(pluginId: string, health: string, explanation: string): boolean {
+    snapshotReader.invalidate()
     const at = plugins.value.findIndex(plugin => plugin.pluginId === pluginId)
     if (at < 0)
       return false
@@ -101,6 +112,7 @@ export const usePluginsStore = defineStore('plugins', () => {
     markHealth,
     plugin,
     plugins,
+    read,
     upsert
   }
 })

@@ -9,7 +9,6 @@
 import type { DeviceCard, DevicesSnapshot, SequencedKernelEvent } from '@synra/protocol'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
 
 import { startEvents } from '@/app/events'
 import { subscribeWireLines } from '@/debug/wire-stream'
@@ -78,7 +77,7 @@ it('routes diagnostic frames without starting snapshot reads', async () => {
 })
 
 describe('the event stream', () => {
-  it('keeps the latest device refresh when completion snapshots return out of order', async () => {
+  it('refreshes again when a pairing completion overtakes an in-flight device snapshot', async () => {
     const pending: Array<(value: DevicesSnapshot) => void> = []
     let deliver: ((payload: unknown) => void) | undefined
     const client = new KernelClient({
@@ -112,13 +111,11 @@ describe('the event stream', () => {
       type: 'pairingUpdated',
       payload: { phase: 'done', outcome: 'paired' }
     })
-    pending[1]?.(snapshot)
-    await nextTick()
-    await nextTick()
+    expect(pending).toHaveLength(1)
     pending[0]?.({ ...snapshot, devices: [] })
-    await nextTick()
-    await nextTick()
-    expect(store.get(PEER_ID)?.deviceId).toBe(PEER_ID)
+    await vi.waitFor(() => expect(pending).toHaveLength(2))
+    pending[1]?.(snapshot)
+    await vi.waitFor(() => expect(store.get(PEER_ID)?.deviceId).toBe(PEER_ID))
   })
   it('delivers incoming pairing requests without a page subscriber and rereads devices on completion', async () => {
     const { client, listeners, invoke } = harness()

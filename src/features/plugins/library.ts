@@ -20,20 +20,15 @@ export function usePluginLibrary(onRemoved?: (id: string) => void) {
   let alive = true
   onScopeDispose(() => alive = false)
 
-  async function load(): Promise<void> {
-    if (loading.value)
-      return
+  async function load(afterChange = false): Promise<void> {
     loading.value = true
     error.value = undefined
-    const before = store.plugins
     try {
-      const answer = await kernel.call<readonly PluginSnapshot[]>('plugins_list')
+      const answer = await store.read(kernel, afterChange)
       if (!alive)
         return
       if (!answer.ok)
         error.value = failureOf(answer.error)
-      else if (store.plugins === before)
-        store.applySnapshot(answer.value)
     }
     finally {
       loading.value = false
@@ -94,7 +89,7 @@ export function usePluginLibrary(onRemoved?: (id: string) => void) {
     }
     note.value = messages.plugins.updatedTo.replace('{pluginId}', answer.value.pluginId).replace('{version}', answer.value.version)
     warnings.value = answer.value.warnings ?? []
-    await load()
+    await load(true)
   }
 
   async function reloadLocal(plugin: PluginSnapshot, removeData: boolean): Promise<boolean> {
@@ -108,7 +103,7 @@ export function usePluginLibrary(onRemoved?: (id: string) => void) {
     }
     note.value = messages.plugins.workflow.reloadAction
     warnings.value = answer.value.warnings ?? []
-    await load()
+    await load(true)
     return true
   }
 
@@ -128,7 +123,7 @@ export function usePluginLibrary(onRemoved?: (id: string) => void) {
     note.value = answer.value.dataKept
       ? messages.plugins.removedKept(plugin.title, freed)
       : messages.plugins.removedDeleted(plugin.title, freed)
-    await load()
+    await load(true)
     return true
   }
 

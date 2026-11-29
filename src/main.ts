@@ -24,4 +24,4 @@ createApp(App).use(createPinia()).use(router).mount('#app')
 // ★ After the mount, and after Pinia is installed: the stream's handlers reach a store, and a store outside an active
 // Pinia is the error this ordering avoids. It is fire-and-forget because the window must open whether or not a listener
 // registers — a page that renders a snapshot and never updates is better than a blank window.
-void startEvents()
+void startEvents().catch((error: unknown) => console.warn('Synra event stream', error))
