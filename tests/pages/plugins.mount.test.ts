@@ -14,6 +14,13 @@ describe('the plugin workspace', () => {
     expect(wrapper.findComponent(PluginDetail).exists()).toBe(false)
     expect(mocks.call.mock.calls.map(([name]) => name)).toEqual(['plugins_list', 'plugins_publishers'])
   })
+  it('opens an installed plugin from its row without showing the missing target notice', async () => {
+    const { wrapper } = await mountPage()
+    await wrapper.getComponent(PluginRow).get('button[aria-haspopup="dialog"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.getComponent(PluginDetail).props('plugin').pluginId).toBe('@acme/reader')
+    expect(wrapper.find('[data-testid="plugin-target"]').exists()).toBe(false)
+  })
   it('opens a deep link without erasing the installed filter and returns focus', async () => {
     const { wrapper, router } = await mountPage()
     const filter = wrapper.get(`input[placeholder="${messages.plugins.filterPlaceholder}"]`)
@@ -91,7 +98,8 @@ describe('the plugin workspace', () => {
         error: { code: 'unavailable', message: 'error.unavailable' }
       })
     })
-    const { wrapper } = await mountPage()
+    const { wrapper } = await mountPage('/plugins?plugin=%40acme%2Freader')
     expect(wrapper.getComponent(ErrorNotice).props('code')).toBe('unavailable')
+    expect(wrapper.find('[data-testid="plugin-target"]').exists()).toBe(false)
   })
 })

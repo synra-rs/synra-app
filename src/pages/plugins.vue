@@ -100,14 +100,14 @@
       </ATabPane>
     </PageTabs>
     <PluginDetail v-if="targetPlugin" :key="targetPlugin.pluginId" :plugin="targetPlugin" :library="library" :initial-tab="detailTab" @close="leaveTarget" @remove="removing = $event" />
-    <PluginInstallConsent v-if="consentPlugin" :plugin="consentPlugin" :library="library" @close="consentPluginId = ''" />
-    <div v-else-if="targetId && !library.loading" class="stack gap-2 items-start" data-testid="plugin-target">
+    <div v-else-if="targetId && !library.loading && !library.error" class="stack gap-2 items-start" data-testid="plugin-target">
       <p class="text-base m-0">
         {{ messages.plugins.notFound(targetId) }}
       </p><AButton @click="leaveTarget">
         {{ messages.plugins.showAll }}
       </AButton>
     </div>
+    <PluginInstallConsent v-if="consentPlugin" :plugin="consentPlugin" :library="library" @close="consentPluginId = ''" />
     <PluginRemoval v-if="removingPlugin" :plugin="removingPlugin" :library="library" @close="closeRemoval" />
     <PluginReload v-if="reloadingPlugin" :plugin="reloadingPlugin" :library="library" @close="reloadingId = ''" />
     <PluginSync v-if="syncPlugin" :key="syncPlugin.pluginId" ref="rowSync" triggerless :plugin="syncPlugin" :operations="library.operations" />
