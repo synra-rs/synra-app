@@ -28,6 +28,8 @@ export const search = {
    */
   scope: 'Plugins, settings categories and this device.',
   empty: 'Nothing matches that.',
+  loadingPlugins: 'Loading installed plugins…',
+  pluginsUnavailable: 'Could not load installed plugins.',
   /** The group headings, so a flat list of mixed objects is still readable. */
   groups: {
     plugins: 'Plugins',

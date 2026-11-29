@@ -23,12 +23,14 @@ import { createSnapshotReader } from './snapshot-reader'
 export const usePluginsStore = defineStore('plugins', () => {
   /** Installed plugins, in the order the kernel first reported them. */
   const plugins = ref<readonly PluginSnapshot[]>([])
+  const hasSnapshot = ref(false)
   const snapshotReader = createSnapshotReader(applySnapshot)
 
   /** Replaces the whole picture, for the read after startup. */
   function applySnapshot(next: readonly PluginSnapshot[]): void {
     snapshotReader.invalidate()
     plugins.value = [...next]
+    hasSnapshot.value = true
   }
 
   function read(client: Pick<KernelClient, 'call'>, afterChange = false): Promise<CallResult<readonly PluginSnapshot[]>> {
@@ -109,6 +111,7 @@ export const usePluginsStore = defineStore('plugins', () => {
     apply,
     applySnapshot,
     forget,
+    hasSnapshot,
     markHealth,
     plugin,
     plugins,

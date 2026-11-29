@@ -2,6 +2,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { icons } from '../../app/icon-map'
+import { kernel } from '../../app/kernel'
 import { PAGES } from '../../app/router'
 import { messages } from '../../messages'
 import { useDevicesStore } from '../../stores/devices'
@@ -21,6 +22,16 @@ export function useSearchPalette() {
   const router = useRouter()
   const plugins = usePluginsStore()
   const devices = useDevicesStore()
+  const pluginRead = ref<'idle' | 'loading' | 'failed'>('idle')
+  const pluginStatus = computed(() => plugins.hasSnapshot ? 'ready' : pluginRead.value)
+
+  async function loadPlugins(): Promise<void> {
+    if (plugins.hasSnapshot || pluginRead.value === 'loading')
+      return
+    pluginRead.value = 'loading'
+    const result = await plugins.read(kernel)
+    pluginRead.value = result.ok ? 'idle' : 'failed'
+  }
 
   const open = ref(false)
   const query = ref('')
@@ -125,6 +136,7 @@ export function useSearchPalette() {
     returnFocus.value = candidate?.isConnected ? candidate : undefined
     open.value = true
     query.value = ''
+    void loadPlugins()
     void nextTick(() => field.value?.focus())
   }
 
@@ -237,6 +249,8 @@ export function useSearchPalette() {
     query,
     setField,
     clearQuery,
+    loadPlugins,
+    pluginStatus,
     activeId,
     results,
     grouped,

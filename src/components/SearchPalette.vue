@@ -85,7 +85,16 @@ body:has(.search-palette.ant-drawer-open, .search-palette .ant-drawer-content-wr
             </button>
           </template>
         </div>
-        <div v-if="!results.length" class="text-ink-dim py-4 text-center stack flex-1 gap-2 min-h-fit items-center justify-center" role="status">
+        <div v-if="query.trim() && pluginStatus === 'loading'" class="text-sm text-ink-dim py-2" role="status">
+          {{ messages.search.loadingPlugins }}
+        </div>
+        <div v-else-if="query.trim() && pluginStatus === 'failed'" class="text-sm text-ink-dim py-2 row gap-2">
+          <span role="status">{{ messages.search.pluginsUnavailable }}</span>
+          <AButton size="small" @click="loadPlugins">
+            {{ messages.plugins.retry }}
+          </AButton>
+        </div>
+        <div v-else-if="!results.length" class="text-ink-dim py-4 text-center stack flex-1 gap-2 min-h-fit items-center justify-center" role="status">
           <span :class="icons.search" class="text-2xl" aria-hidden="true" />
           <span>{{ messages.search.empty }}</span>
         </div>
@@ -103,7 +112,7 @@ import { useDialogVisibility } from '../stores/dialogs'
 import AppDialog from './AppDialog.vue'
 import { useSearchPalette } from './search/use-search-palette'
 
-const { open, query, setField, clearQuery, activeId, results, grouped, optionDomId, show, close, choose, onKeydown, focusSearch, restoreFocus } = useSearchPalette()
+const { open, query, setField, clearQuery, loadPlugins, pluginStatus, activeId, results, grouped, optionDomId, show, close, choose, onKeydown, focusSearch, restoreFocus } = useSearchPalette()
 const visible = useDialogVisibility(open, 90, close)
 const resultPane = ref<HTMLElement>()
 watch(query, () => {
