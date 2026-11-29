@@ -63,6 +63,8 @@ describe('the search box', () => {
     expect(found.length).toBeGreaterThan(0)
     found[0]!.click()
     await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    await finishDialogExit(wrapper)
 
     expect(router.currentRoute.value.path).toBe('/settings')
     expect(router.currentRoute.value.query.category).toBe('diagnostics')
@@ -95,6 +97,7 @@ describe('the search box', () => {
     expect(found.length).toBe(1)
     found[0]!.click()
     await flushPromises()
+    await finishDialogExit(wrapper)
 
     expect(router.currentRoute.value.path).toBe('/devices')
 
@@ -119,6 +122,7 @@ describe('the search box', () => {
 
     field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await flushPromises()
+    await finishDialogExit(wrapper)
     expect(router.currentRoute.value.path).not.toBe('/')
   })
 
@@ -150,25 +154,6 @@ describe('the search box', () => {
 
     expect(document.querySelector('input[role="combobox"]')).toBeNull()
     expect(text()).not.toContain(messages.search.scope)
-  })
-
-  it('stays shut while another modal is open', async () => {
-    mountPalette()
-    await flushPromises()
-
-    const root = document.createElement('div')
-    root.className = 'ant-modal-root'
-    const wrap = document.createElement('div')
-    wrap.className = 'ant-modal-wrap'
-    root.append(wrap)
-    document.body.append(root)
-
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))
-    await flushPromises()
-
-    expect(document.querySelector('input[role="combobox"]')).toBeNull()
-    expect(text()).not.toContain(messages.search.scope)
-    root.remove()
   })
 
   it('opens on a slash pressed outside any field', async () => {

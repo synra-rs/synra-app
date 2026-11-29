@@ -45,3 +45,9 @@ export function useDialogVisibility(requested: Ref<boolean>, priority = 0, dismi
 export function dismissActiveDialog(): boolean {
   return useDialogsStore().dismissActive()
 }
+
+/** Includes the active request during its exit transition. */
+export function useHasOpenDialog() {
+  const dialogs = useDialogsStore()
+  return computed(() => dialogs.active !== undefined)
+}

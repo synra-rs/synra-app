@@ -4,8 +4,10 @@ import { useRouter } from 'vue-router'
 import { icons } from '../../app/icon-map'
 import { kernel } from '../../app/kernel'
 import { PAGES } from '../../app/router'
+import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { messages } from '../../messages'
 import { useDevicesStore } from '../../stores/devices'
+import { useHasOpenDialog } from '../../stores/dialogs'
 import { usePluginsStore } from '../../stores/plugins'
 import { guardCompositionEscape, isComposing } from '../../utils/keyboard'
 
@@ -34,6 +36,8 @@ export function useSearchPalette() {
   }
 
   const open = ref(false)
+  const hasOpenDialog = useHasOpenDialog()
+  const { visible, close, leave, finishClose } = useAnimatedDialog(90, closeSearch, { requested: open })
   const query = ref('')
   const field = ref<{ focus: () => void, $el: HTMLElement }>()
   const returnFocus = ref<HTMLElement>()
@@ -130,6 +134,8 @@ export function useSearchPalette() {
   })
 
   function show(trigger?: HTMLElement): void {
+    if (hasOpenDialog.value)
+      return
     const candidate = trigger ?? (document.activeElement instanceof HTMLElement
       ? document.activeElement
       : undefined)
@@ -140,32 +146,23 @@ export function useSearchPalette() {
     void nextTick(() => field.value?.focus())
   }
 
-  function finishClose(restoreFocus: boolean): void {
-    open.value = false
-    if (!restoreFocus)
-      returnFocus.value = undefined
-  }
-
   function focusSearch(): void {
     const input = field.value
     const dialog = input?.$el instanceof HTMLElement
       ? input.$el.closest('[role="dialog"]')
       : undefined
-    if (open.value && input && !dialog?.hasAttribute('inert') && !dialog?.contains(document.activeElement))
+    if (visible.value && input && !dialog?.hasAttribute('inert') && !dialog?.contains(document.activeElement))
       input.focus()
   }
 
-  function restoreFocus(): void {
-    if (open.value)
-      return
+  function closeSearch(): void {
+    open.value = false
     const target = returnFocus.value
     returnFocus.value = undefined
-    if (target?.isConnected)
-      void nextTick(() => target.focus({ preventScroll: true }))
-  }
-
-  function close(): void {
-    finishClose(true)
+    void nextTick(() => {
+      if (!hasOpenDialog.value && target?.isConnected)
+        target.focus({ preventScroll: true })
+    })
   }
 
   function clearQuery(): void {
@@ -173,13 +170,12 @@ export function useSearchPalette() {
     field.value?.focus()
   }
 
-  function closeWithoutFocus(): void {
-    finishClose(false)
-  }
-
   function choose(item: Item): void {
-    closeWithoutFocus()
-    void router.push(item.to)
+    leave(() => {
+      open.value = false
+      returnFocus.value = undefined
+      void router.push(item.to)
+    })
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -232,10 +228,10 @@ export function useSearchPalette() {
       return
     if (!commandK && isTyping(event.target))
       return
-    if (!open.value && document.querySelector('.ant-modal-root:not([style*="display: none"]) .ant-modal-wrap:not([style*="display: none"]), .app-drawer.ant-drawer-open'))
+    if (!visible.value && hasOpenDialog.value)
       return
     event.preventDefault()
-    if (open.value)
+    if (visible.value)
       void nextTick(() => field.value?.focus())
     else
       show()
@@ -245,7 +241,7 @@ export function useSearchPalette() {
   onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
 
   return {
-    open,
+    visible,
     query,
     setField,
     clearQuery,
@@ -257,7 +253,7 @@ export function useSearchPalette() {
     optionDomId,
     show,
     close,
-    restoreFocus,
+    finishClose,
     focusSearch,
     choose,
     onKeydown

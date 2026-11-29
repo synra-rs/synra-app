@@ -35,7 +35,7 @@ body:has(.search-palette.ant-drawer-open, .search-palette .ant-drawer-content-wr
     :drawer-autofocus="false"
     dialog-class="search-palette"
     @cancel="close"
-    @closed="restoreFocus"
+    @closed="finishClose"
     @drawer-opened="focusSearch"
   >
     <div class="search-palette-layout stack gap-3">
@@ -108,12 +108,10 @@ import { Button as AButton, Input as AInput } from 'ant-design-vue'
 import { ref, watch } from 'vue'
 import { icons } from '../app/icon-map'
 import { messages } from '../messages'
-import { useDialogVisibility } from '../stores/dialogs'
 import AppDialog from './AppDialog.vue'
 import { useSearchPalette } from './search/use-search-palette'
 
-const { open, query, setField, clearQuery, loadPlugins, pluginStatus, activeId, results, grouped, optionDomId, show, close, choose, onKeydown, focusSearch, restoreFocus } = useSearchPalette()
-const visible = useDialogVisibility(open, 90, close)
+const { visible, query, setField, clearQuery, loadPlugins, pluginStatus, activeId, results, grouped, optionDomId, show, close, choose, onKeydown, focusSearch, finishClose } = useSearchPalette()
 const resultPane = ref<HTMLElement>()
 watch(query, () => {
   if (resultPane.value)
