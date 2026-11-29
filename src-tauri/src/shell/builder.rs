@@ -101,7 +101,6 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             if cfg!(mobile) || instance_request.is_some() {
                 commands::plugin_ui::sweep_upload_spool(&state.paths.cache_dir());
             }
-            crate::crash::note("setup: state ready");
             // ★ The event bridge, started before the state is moved into the window. It holds a clone of the bus, so a
             // command that publishes later finds a subscriber waiting — a bridge started after the first command would
             // miss exactly the event that command raised.
@@ -129,6 +128,20 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
                     }));
             }
             app.manage(state);
+            crate::crash::note("setup: state ready");
+
+            // The WebView can send IPC as soon as it starts loading, even before it is visible.
+            // Create it here so the command handlers can always obtain AppState.
+            let main_config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == "main")
+                .ok_or("the main window configuration is missing")?;
+            let main_window =
+                tauri::WebviewWindowBuilder::from_config(app.handle(), main_config)?.build()?;
+            crate::crash::note("setup: main WebView created");
             #[cfg(all(feature = "official-plugin-tests", debug_assertions, not(mobile)))]
             if let Some(package) = smoke_package {
                 official_smoke::run(app.handle(), &package)?;
@@ -156,9 +169,9 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             }
             // ★ Dragging a package onto the window is the same gesture as double-clicking it. Other files are ignored:
             // this shell has nowhere to send them yet, and pretending otherwise would be a drop target that does nothing.
-            if let Some(window) = app.get_webview_window("main") {
+            {
                 let handle = app.handle().clone();
-                window.on_window_event(move |event| {
+                main_window.on_window_event(move |event| {
                     if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop {
                         paths, ..
                     }) = event
@@ -263,9 +276,8 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             if let Some(request) = instance_request {
                 crate::instance::watch(app.handle().clone(), request);
             }
-            // ★ The window starts hidden (`visible: false` in `tauri.conf.json`) and is shown here, after the
-            // single-instance check. A second launch would otherwise create and flash a window before deciding it has
-            // nothing to do.
+            // ★ The desktop window starts hidden (`visible: false` in `tauri.conf.json`) and is shown here
+            // after the shell's setup is complete.
             // ★ One function for "bring the window forward", shared with the tray. A second launch is the third caller,
             // and three copies of show/unminimise/focus is how one of them ends up missing a step.
             //
