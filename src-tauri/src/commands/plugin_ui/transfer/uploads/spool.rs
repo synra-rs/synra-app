@@ -75,18 +75,37 @@ impl Drop for UploadSpool {
     }
 }
 
-/// Run after acquiring the application's single-instance lock. Only our one-file slots qualify.
+/// Capture pre-existing slots before the WebView can admit new uploads, then reclaim them off the startup path.
 #[cfg(any(feature = "tauri-shell", test))]
-pub(crate) fn sweep_startup(cache: &Path) {
+pub(crate) fn sweep_startup(cache: &Path) -> Option<std::thread::JoinHandle<()>> {
+    let slots = startup_slots(cache);
+    if slots.is_empty() {
+        return None;
+    }
+    match std::thread::Builder::new()
+        .name("synra-upload-cleanup".to_owned())
+        .spawn(move || reclaim_slots(slots))
+    {
+        Ok(worker) => Some(worker),
+        Err(error) => {
+            eprintln!("synra: could not schedule upload cleanup: {error}");
+            None
+        }
+    }
+}
+
+#[cfg(any(feature = "tauri-shell", test))]
+fn startup_slots(cache: &Path) -> Vec<(Uuid, PathBuf)> {
     let directory = root(cache);
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Vec::new(),
         Err(error) => {
             eprintln!("synra: could not inspect the upload spool: {error}");
-            return;
+            return Vec::new();
         }
     };
+    let mut slots = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(id) = name
@@ -99,10 +118,38 @@ pub(crate) fn sweep_startup(cache: &Path) {
         if id.get_version_num() != 4 || !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
             continue;
         }
-        if let Err(error) = sweep_slot(&entry.path()) {
+        slots.push((id, entry.path()));
+    }
+    slots
+}
+
+#[cfg(any(feature = "tauri-shell", test))]
+fn reclaim_slots(slots: Vec<(Uuid, PathBuf)>) {
+    for (id, directory) in slots {
+        if let Err(error) = sweep_slot(&directory) {
             eprintln!("synra: could not reclaim upload {id} at start-up: {error}");
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn startup_cleanup_does_not_claim_slots_admitted_after_capture() {
+    let cache = crate::testing::Root::fresh("startup-upload-race");
+    let create_slot = || {
+        let slot = root(cache.path()).join(format!("upload-{}", Uuid::new_v4()));
+        fs::create_dir_all(&slot).unwrap();
+        fs::write(slot.join("file"), b"payload").unwrap();
+        slot
+    };
+    let old = create_slot();
+    let slots = startup_slots(cache.path());
+    let current = create_slot();
+
+    reclaim_slots(slots);
+
+    assert!(!old.exists());
+    assert_eq!(fs::read(current.join("file")).unwrap(), b"payload");
 }
 
 #[cfg(any(feature = "tauri-shell", test))]

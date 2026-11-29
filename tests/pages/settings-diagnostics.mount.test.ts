@@ -68,47 +68,37 @@ describe('settings diagnostics', () => {
       vi.useRealTimers()
     }
   })
-  it('compares the whole start against the cold-start budget', async () => {
+  it.each([
+    { webview: undefined, expected: 350 },
+    { webview: 450, expected: 450 }
+  ])('shows $expected ms using the most complete startup phase', async ({ webview, expected }) => {
+    const phases = [
+      { phase: 'state', count: 1, sum: 40 },
+      { phase: 'total', count: 2, sum: 700 }
+    ]
+    if (webview !== undefined)
+      phases.push({ phase: 'webview_created', count: 1, sum: webview })
     answer({
       config_get: { values: {}, overridden: [] },
       identity_get: IDENTITY,
       diag_metrics: {
-        values: [
-          {
-            key: {
-              name: 'startup_duration_ms',
-              labels: [
-                ['phase', 'state']
-              ]
-            },
-            value: {
-              kind: 'histogram',
-              value: {
-                bounds: [1],
-                buckets: [1, 0],
-                count: 1,
-                sum: 40
-              }
-            }
+        values: phases.map(({ phase, count, sum }) => ({
+          key: {
+            name: 'startup_duration_ms',
+            labels: [
+              ['phase', phase]
+            ]
           },
-          {
-            key: {
-              name: 'startup_duration_ms',
-              labels: [
-                ['phase', 'total']
-              ]
-            },
+          value: {
+            kind: 'histogram',
             value: {
-              kind: 'histogram',
-              value: {
-                bounds: [1, 10, 100, 1000],
-                buckets: [0, 0, 0, 2, 0],
-                count: 2,
-                sum: 700
-              }
+              bounds: [],
+              buckets: [count],
+              count,
+              sum
             }
           }
-        ],
+        })),
         overflowedTotal: 0,
         maxSeriesPerMetric: 1000
       }
@@ -118,7 +108,7 @@ describe('settings diagnostics', () => {
     await openDiagnostic(wrapper, messages.settings.metrics.title)
     await flushPromises()
     expect(diagnosticDrawer().text()).toContain(messages.settings.metrics.startup)
-    expect(diagnosticDrawer().text()).toContain('350 ms')
+    expect(diagnosticDrawer().text()).toContain(`${expected} ms`)
     expect(diagnosticDrawer().text()).toContain(messages.settings.metrics.startupWithin)
     wrapper.unmount()
   })

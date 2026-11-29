@@ -62,8 +62,9 @@ export function useDiagnostics(panel: Ref<DiagnosticPanel | undefined>, panelVis
       void loadMetrics()
   }, { flush: 'sync' })
   const startup = computed(() => {
-    const series = metrics.value?.values.find(sample => sample.key.name === 'startup_duration_ms'
-      && sample.key.labels.some(([name, value]) => name === 'phase' && value === 'total'))
+    const phase = (phaseName: string) => metrics.value?.values.find(sample => sample.key.name === 'startup_duration_ms'
+      && sample.key.labels.some(([name, value]) => name === 'phase' && value === phaseName))
+    const series = phase('webview_created') ?? phase('total')
     if (!series || series.value.kind !== 'histogram' || series.value.value.count === 0)
       return undefined
     const ms = series.value.value.sum / series.value.value.count

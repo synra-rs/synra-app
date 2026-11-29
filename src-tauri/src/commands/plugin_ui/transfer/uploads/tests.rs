@@ -269,7 +269,10 @@ fn startup_sweep_requires_an_owned_slot_shape() {
         std::fs::write(directory.join("original.bin"), b"payload").unwrap();
     }
     std::fs::create_dir(unexpected.join("nested")).unwrap();
-    spool::sweep_startup(cache.path());
+    spool::sweep_startup(cache.path())
+        .expect("a cleanup worker")
+        .join()
+        .expect("cleanup finished");
     assert!(!abandoned.exists());
     assert!(unrelated.join("original.bin").is_file());
     assert!(unexpected.join("nested").is_dir());

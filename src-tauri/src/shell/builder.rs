@@ -97,9 +97,10 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
                 }
             }
             crate::crash::note("setup: opening the state");
+            let startup = std::time::Instant::now();
             let state = app_state(app.handle())?;
             if cfg!(mobile) || instance_request.is_some() {
-                commands::plugin_ui::sweep_upload_spool(&state.paths.cache_dir());
+                let _ = commands::plugin_ui::sweep_upload_spool(&state.paths.cache_dir());
             }
             // ★ The event bridge, started before the state is moved into the window. It holds a clone of the bus, so a
             // command that publishes later finds a subscriber waiting — a bridge started after the first command would
@@ -127,7 +128,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
                         )));
                     }));
             }
-            app.manage(state);
+            app.manage(std::sync::Arc::clone(&state));
             crate::crash::note("setup: state ready");
 
             // The WebView can send IPC as soon as it starts loading, even before it is visible.
@@ -141,6 +142,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
                 .ok_or("the main window configuration is missing")?;
             let main_window =
                 tauri::WebviewWindowBuilder::from_config(app.handle(), main_config)?.build()?;
+            super::startup::record_startup_phase(&state, "webview_created", startup);
             crate::crash::note("setup: main WebView created");
             #[cfg(all(feature = "official-plugin-tests", debug_assertions, not(mobile)))]
             if let Some(package) = smoke_package {
