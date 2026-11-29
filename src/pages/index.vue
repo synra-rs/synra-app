@@ -16,7 +16,7 @@
 </style>
 
 <template>
-  <section class="mx-auto pb-4 stack gap-5 max-w-3xl min-w-0" data-page-width="reading">
+  <section class="pb-4 stack gap-5 max-w-3xl min-w-0" data-page-width="reading">
     <PageHeader :title="messages.home.title" />
     <ErrorNotice v-if="error" :code="error.code" :params="error.params" :actions="error.actions" @retry="load" />
     <ASpin v-if="!loaded && !hasActivity" class="self-center" />

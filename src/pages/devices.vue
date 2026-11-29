@@ -6,7 +6,7 @@
     warns against. The workspace width is therefore capped at 896px — wider than the reading measure, because the rows
     hold a name and an action set on one line, and narrower than a full workspace, because nothing here fills it.
   -->
-  <section class="mx-auto pb-4 max-w-4xl min-w-0" data-page-width="narrow-workspace">
+  <section class="pb-4 max-w-4xl min-w-0" data-page-width="narrow-workspace">
     <div class="stack gap-4 sm:gap-6">
       <PageHeader :title="messages.devices.title">
         <AButton v-if="scanState" size="small" class="touch-row-action" :loading="cancellingScan" :disabled="cancellingScan" @click="cancelScan">

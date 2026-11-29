@@ -16,7 +16,7 @@
 </style>
 
 <template>
-  <section class="mx-auto pb-4 stack gap-4 max-w-4xl min-w-0" data-page-width="narrow-workspace">
+  <section class="pb-4 stack gap-4 max-w-4xl min-w-0" data-page-width="narrow-workspace">
     <PageHeader :title="messages.plugins.title">
       <ADropdown :trigger="['click']">
         <AButton type="text" class="plugin-header-more synra-icon-button touch-row-action" :aria-label="messages.plugins.workflow.more" data-testid="plugins-more">
@@ -73,7 +73,7 @@
       </ul>
     </DetailsButton>
     <ErrorNotice v-if="library.error" :code="library.error.code" :actions="library.error.actions" @retry="library.load" />
-    <PageTabs :active-key="category" :aria-label="messages.plugins.title" data-testid="plugin-category" @change="selectCategory">
+    <PageTabs :active-key="category" :aria-label="messages.plugins.title" data-testid="plugin-category" horizontal @change="selectCategory">
       <ATabPane key="installed" :tab="messages.plugins.categories.installed" force-render>
         <div class="stack gap-3 min-w-0" data-testid="plugin-installed-view">
           <AInput v-if="store.plugins.length" ref="filterInput" v-model:value="filter" class="sm:max-w-md" :aria-label="messages.plugins.filterPlaceholder" :placeholder="messages.plugins.filterPlaceholder" allow-clear>

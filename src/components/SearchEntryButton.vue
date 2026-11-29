@@ -1,4 +1,11 @@
 <style scoped>
+.search-entry-labeled.ant-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline: 1.5rem;
+}
+
 @media (any-pointer: coarse) {
   .search-entry::after {
     inset-inline: -0.375rem;
@@ -15,7 +22,7 @@
       type="text"
       :size="showLabel ? 'middle' : 'small'"
       class="search-entry touch-row-action shrink-0"
-      :class="showLabel ? 'text-start w-full' : 'synra-icon-button'"
+      :class="showLabel ? 'search-entry-labeled w-full' : 'synra-icon-button'"
       :aria-label="messages.search.title"
       aria-haspopup="dialog"
       data-testid="search-entry"

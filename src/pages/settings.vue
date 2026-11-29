@@ -1,5 +1,5 @@
 <template>
-  <section class="mx-auto pb-4 stack gap-4 max-w-[1088px] min-w-0" data-page-width="form">
+  <section class="pb-4 stack gap-4 max-w-[1088px] min-w-0" data-page-width="form">
     <PageHeader :title="messages.settings.title">
       <span v-if="hasDrafts" class="text-sm text-ink-dim" role="status">{{ messages.settings.edit.unsaved }}</span>
     </PageHeader>
@@ -13,6 +13,7 @@
       data-testid="settings-category"
       :aria-label="messages.settings.navigation"
       :active-key="category"
+      :compact-picker="{ label: messages.settings.navigation, options: categoryOptions }"
       @change="selectCategory"
     >
       <ATabPane key="general" :tab="messages.settings.categories.general" force-render>
@@ -221,6 +222,12 @@ import { messages } from '../messages'
 const { category, selectCategory, identity, readError, loading, renaming, startRename, cancelRename, checkName, saveName, askCancel, debugConsole, notifyOnReceive, languageOptions, updatePolicyOptions, updatePolicy, saveLanguage, saveUpdatePolicy, updateRegistry, saveRegistry, saveRetention, trusted, removingId, forgetTrusted, launchAtLogin, launchAtLoginUnavailable, saveLaunchAtLogin, pluginDrafts, hasDrafts, closeLeave, confirmLeave, finishLeaveClose, saveAndLeave, load, errors, busy, saved, needsRead, anyBusy, configReady, checkSetting, writeSetting, nameDraft, nameDirty, nameConflict, registryUrls, registryDirty, registryConflict, retentionDays, retentionDirty, retentionConflict, resetName, resetRegistry, resetRetention, leaveVisible } = useSettingsPage()
 const route = useRoute()
 const router = useRouter()
+const categoryOptions = computed(() => Object.entries(messages.settings.categories).map(([value, label]) => ({
+  value,
+  label: value === 'plugins' && pluginDrafts.value
+    ? `${label} •`
+    : label
+})))
 const returnsToDiscovery = computed(() => route.query.from === 'discover' && registryUrls.value.some(url => url.trim()))
 
 async function saveRegistryFromPage(): Promise<void> {
