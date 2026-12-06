@@ -1,16 +1,9 @@
 <style scoped>
 .settings-group {
   gap: 0;
-  padding-inline: 0.875rem;
   border: 1px solid var(--synra-line);
   border-radius: var(--synra-radius-surface);
   background: var(--synra-surface);
-}
-
-@media (min-width: 48rem) {
-  .settings-group {
-    padding-inline: 1rem;
-  }
 }
 </style>
 

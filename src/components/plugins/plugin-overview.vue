@@ -3,20 +3,23 @@
     <p v-if="plugin.description" class="text-base m-0">
       {{ plugin.description }}
     </p>
-    <dl class="synra-list text-sm m-0 px-3 py-3 border border-line rounded-surface bg-surface gap-x-4 gap-y-3 grid grid-cols-[minmax(4rem,1fr)_minmax(0,2fr)]">
+    <dl class="synra-list synra-list--inset text-sm border border-line rounded-surface bg-surface gap-x-4 gap-y-3 grid-cols-[minmax(4rem,1fr)_minmax(0,2fr)]">
       <dt class="text-ink-dim">
         {{ messages.plugins.pluginId }}
-      </dt><dd class="font-mono m-0 break-all">
+      </dt>
+      <dd class="font-mono m-0 break-all">
         {{ plugin.pluginId }}
       </dd>
       <dt class="text-ink-dim">
         {{ messages.plugins.version }}
-      </dt><dd class="font-mono m-0">
+      </dt>
+      <dd class="font-mono m-0">
         {{ plugin.version }}
       </dd>
       <dt class="text-ink-dim">
         {{ messages.plugins.publisher }}
-      </dt><dd class="m-0 break-all">
+      </dt>
+      <dd class="m-0 break-all">
         {{ plugin.publisher }}
       </dd>
     </dl>

@@ -92,7 +92,6 @@ body,
 }
 
 .home-page .synra-list {
-  padding-inline: 1rem;
   border: 1px solid var(--synra-line);
   border-radius: var(--synra-radius-surface);
   background: var(--synra-surface);

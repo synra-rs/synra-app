@@ -3,7 +3,6 @@
   display: grid;
   grid-template-columns: minmax(0,1fr);
   align-items: stretch;
-  padding-inline: 0.875rem;
 }
 
 .plugin-row-main {

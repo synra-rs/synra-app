@@ -20,7 +20,7 @@
       <p v-if="stale" class="text-base text-ink-dim m-0">
         {{ messages.plugins.sync.stale }}
       </p>
-      <ul v-if="plan?.targets.length" class="synra-list m-0 p-0 list-none" data-sync-targets>
+      <ul v-if="plan?.targets.length" class="synra-list synra-list--flush" data-sync-targets>
         <li v-for="target in plan.targets" :key="target.deviceId" class="synra-row stack gap-1 min-w-0">
           <div class="text-base row-between flex-wrap gap-2 min-w-0">
             <label v-if="target.online && target.needsArtifact" class="row gap-2 min-h-11 min-w-0">

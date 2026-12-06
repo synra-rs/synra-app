@@ -3,7 +3,7 @@
     <p v-if="!capabilities.length" class="synra-empty m-0">
       {{ messages.plugins.preview.none }}
     </p>
-    <ul v-else class="synra-list m-0 px-3 py-0 list-none border border-line rounded-surface bg-surface">
+    <ul v-else class="synra-list border border-line rounded-surface bg-surface">
       <li v-for="capability in capabilities" :key="capability" class="synra-row row-between flex-wrap gap-2 items-start">
         <span class="stack gap-1 min-w-0">
           <span class="text-base">{{ capabilityPurpose(capability) }}</span>

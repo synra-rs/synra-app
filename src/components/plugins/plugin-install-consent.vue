@@ -16,7 +16,7 @@
         <h4 class="text-base font-medium m-0">
           {{ messages.plugins.workflow.requestedPermissions }}
         </h4>
-        <ul v-if="capabilities.length" class="synra-list m-0 px-3 py-0 list-none border border-line rounded-surface bg-surface">
+        <ul v-if="capabilities.length" class="synra-list border border-line rounded-surface bg-surface">
           <li v-for="capability in capabilities" :key="capability" class="synra-row stack gap-1">
             <span class="text-base">{{ capabilityPurpose(capability) }}</span>
             <code class="text-sm text-ink-dim select-text break-all">{{ capability }}</code>

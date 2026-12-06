@@ -132,7 +132,6 @@
     :closable="false"
     :width="620"
     :height="470"
-    :centered="false"
     :drawer-autofocus="false"
     unmount-content
     dialog-class="search-palette"

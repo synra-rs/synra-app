@@ -33,7 +33,7 @@
     <p v-if="searching" class="text-base text-ink-dim m-0" role="status">
       {{ messages.plugins.workflow.loading }}
     </p>
-    <ul v-if="results.length" class="synra-list m-0 p-0 list-none">
+    <ul v-if="results.length" class="synra-list synra-list--flush">
       <li v-for="item in results" :key="item.pluginId" class="synra-row row-between flex-wrap gap-3 min-w-0">
         <div class="stack gap-1 min-w-0">
           <span class="text-base font-semibold break-words">{{ item.title }}</span>

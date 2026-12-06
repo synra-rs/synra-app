@@ -17,9 +17,11 @@
   position: fixed;
   inset: 0;
   width: min(var(--app-dialog-width), calc(100% - 2rem));
+  height: fit-content;
   max-width: none;
   max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
+  margin: auto;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--synra-line);
@@ -83,12 +85,6 @@
   justify-content: end;
   flex-wrap: wrap;
   border-top: 1px solid var(--synra-line);
-}
-
-.app-dialog--offset:not(.app-dialog--bottom) {
-  margin-block-start: min(10vh, 5rem);
-  max-height: calc(90vh - 1rem);
-  max-height: calc(90dvh - 1rem);
 }
 
 .app-dialog--right {

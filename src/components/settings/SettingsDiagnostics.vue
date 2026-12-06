@@ -1,6 +1,6 @@
 <template>
   <div class="stack gap-5 min-w-0" data-testid="settings-diagnostics">
-    <ul class="synra-list m-0 p-0 list-none">
+    <ul class="synra-list synra-list--flush">
       <li v-for="tool in tools" :key="tool.key" class="synra-row">
         <button type="button" data-variant="quiet" class="synra-button w-full" aria-haspopup="dialog" @click="panel = tool.key">
           <span class="row-between gap-2 w-full">
@@ -16,7 +16,7 @@
           <p class="text-ink-dim m-0">
             {{ messages.settings.diagnostics.deviceDetail }}
           </p>
-          <dl class="synra-list m-0">
+          <dl class="synra-list synra-list--flush">
             <div v-for="item in deviceDetails" :key="item.label" class="synra-row gap-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <dt class="text-ink-dim break-words">
                 {{ item.label }}
@@ -53,7 +53,7 @@
           <p v-if="metrics && metrics.values.length === 0" class="synra-empty m-0" role="status">
             {{ messages.settings.metrics.empty }}
           </p>
-          <dl v-else-if="metrics" class="synra-list m-0">
+          <dl v-else-if="metrics" class="synra-list synra-list--flush">
             <div v-for="series in metrics.values" :key="seriesKey(series.key)" class="synra-row row-between flex-wrap gap-2">
               <dt class="text-sm font-mono min-w-0 break-all">
                 {{ seriesKey(series.key) }}

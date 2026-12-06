@@ -4,7 +4,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  padding-inline: 0.875rem;
 }
 
 .device-icon {

@@ -4,7 +4,7 @@
     <dialog
       ref="dialog"
       class="app-dialog"
-      :class="[`app-dialog--${surface}`, dialogClass, { 'app-dialog--offset': !centered, 'app-dialog--dragging': dragging }]"
+      :class="[`app-dialog--${surface}`, dialogClass, { 'app-dialog--dragging': dragging }]"
       :style="{ '--app-dialog-width': `${width}px`, '--app-dialog-height': height && `${height}px`, '--app-sheet-offset': `${offset}px` }"
       :data-fallback="fallback || undefined"
       :aria-label="title"
@@ -54,7 +54,6 @@ const props = withDefaults(defineProps<{
   drawer?: boolean
   drawerAutofocus?: boolean
   unmountContent?: boolean
-  centered?: boolean
   dialogClass?: string
   width?: number
   height?: number
@@ -65,7 +64,6 @@ const props = withDefaults(defineProps<{
   width: 520,
   showTitle: true,
   drawerAutofocus: true,
-  centered: true,
   dialogClass: '',
   closable: true,
   maskClosable: true,

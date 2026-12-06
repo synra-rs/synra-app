@@ -185,7 +185,7 @@ describe('the search box', () => {
       const dialog = document.querySelector('[role="dialog"]')
       expect(dialog, 'the palette dialog is missing').not.toBeNull()
       expect(dialog?.getAttribute('aria-label')).toBe(messages.search.title)
-      expect(dialog?.classList.contains('app-dialog--offset')).toBe(true)
+      expect(dialog?.classList.contains('app-dialog--modal')).toBe(true)
       expect((dialog as HTMLElement | null)?.style.getPropertyValue('--app-dialog-width')).toBe('620px')
       expect(document.querySelector('.app-dialog__header')).toBeNull()
     }
