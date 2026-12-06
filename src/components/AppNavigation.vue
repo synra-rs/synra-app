@@ -26,7 +26,12 @@
   letter-spacing: -0.025em;
 }
 
-.app-navigation__mark,
+.app-navigation__mark {
+  flex: none;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+}
+
 .app-navigation__device-icon {
   display: grid;
   flex: none;
@@ -139,7 +144,7 @@
 <template>
   <nav :aria-label="messages.app.navigation" class="app-navigation" :class="{ 'app-navigation--bottom': bottom, 'app-navigation--rail': rail }">
     <div v-if="!bottom" class="app-navigation__brand">
-      <span class="i-carbon-connect app-navigation__mark" aria-hidden="true" />
+      <img class="app-navigation__mark" src="../../src-tauri/icons/128x128.png" :alt="rail ? messages.app.name : ''">
       <strong v-if="!rail">{{ messages.app.name }}</strong>
     </div>
     <SearchEntryButton v-if="!bottom" :show-label="!rail" class="app-navigation__search" />
