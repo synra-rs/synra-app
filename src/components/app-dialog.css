@@ -4,20 +4,12 @@
 
 .app-dialog-scrim {
   position: fixed;
-  z-index: 1300;
+  z-index: calc(1300 + var(--app-dialog-depth, 0) * 2);
   inset: 0;
 }
 
 .app-dialog[data-fallback] {
-  z-index: 1301;
-}
-
-.app-dialog-scrim[data-presented] {
-  z-index: 1302;
-}
-
-.app-dialog[data-fallback][data-presented] {
-  z-index: 1303;
+  z-index: calc(1301 + var(--app-dialog-depth, 0) * 2);
 }
 
 .app-dialog {
@@ -58,6 +50,11 @@
 .app-dialog::backdrop,
 .app-dialog-scrim {
   background: rgb(16 29 37 / 36%);
+}
+
+.app-dialog[data-over-drawer]::backdrop,
+.app-dialog-scrim[data-over-drawer] {
+  background: rgb(16 29 37 / 16%);
 }
 
 .app-dialog--right,
@@ -195,12 +192,22 @@ body:has(.app-dialog[open]) .debug-bubble {
   .app-dialog-scrim {
     background: rgb(0 0 0 / 52%);
   }
+
+  .app-dialog[data-over-drawer]::backdrop,
+  .app-dialog-scrim[data-over-drawer] {
+    background: rgb(0 0 0 / 23%);
+  }
 }
 
 @media (prefers-contrast: more), (forced-colors: active) {
   .app-dialog::backdrop,
   .app-dialog-scrim {
     background: rgb(0 0 0 / 66%);
+  }
+
+  .app-dialog[data-over-drawer]::backdrop,
+  .app-dialog-scrim[data-over-drawer] {
+    background: rgb(0 0 0 / 30%);
   }
 }
 

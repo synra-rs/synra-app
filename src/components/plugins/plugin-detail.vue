@@ -35,14 +35,14 @@
           <PluginPermissions :plugin="plugin" />
         </template>
         <template #audit>
-          <PluginAudit :plugin-id="plugin.pluginId" :active="tab === 'audit'" />
+          <PluginAudit :plugin-id="plugin.pluginId" :active="tab === 'audit'" :parent-layer="detailLayer" />
         </template>
       </PageTabs>
     </div>
   </AppDialog>
-  <PluginSync ref="sync" triggerless :plugin="plugin" :operations="library.operations" />
+  <PluginSync ref="sync" triggerless :plugin="plugin" :operations="library.operations" :parent-layer="detailLayer" />
   <PluginInstallConsent v-if="consentOpen" :plugin="plugin" :library="library" @close="close" @approved="reviewed" />
-  <PluginReload v-if="reloading" :plugin="plugin" :library="library" @close="reloading = false" />
+  <PluginReload v-if="reloading" :plugin="plugin" :library="library" :parent-layer="detailLayer" @close="reloading = false" />
 </template>
 
 <script setup lang="ts">
@@ -67,7 +67,8 @@ import PluginReload from './plugin-reload.vue'
 import PluginSync from './plugin-sync.vue'
 
 const props = defineProps<{ plugin: PluginSnapshot, library: PluginLibrary, initialTab?: string }>()
-const emit = defineEmits<{ close: [], remove: [plugin: PluginSnapshot] }>()
+const emit = defineEmits<{ close: [], remove: [plugin: PluginSnapshot, parentLayer: symbol] }>()
+const detailLayer = Symbol('plugin details')
 const favorites = useFavoritePluginsStore()
 const isFavorite = computed(() => favorites.ids.includes(props.plugin.pluginId))
 const favoriteLabel = computed(() => isFavorite.value
@@ -91,7 +92,8 @@ const operation = computed(() => props.library.operations.busy.get(props.plugin.
 const busy = computed(() => operation.value !== undefined)
 const canClose = computed(() => !busy.value || operation.value === 'syncPlan' || operation.value === 'syncRun')
 const { visible, close, finishClose } = useAnimatedDialog(20, () => emit('close'), {
-  canClose: () => canClose.value
+  canClose: () => canClose.value,
+  layer: { id: detailLayer }
 })
 function reviewed(): void {
   consentOpen.value = false
@@ -115,7 +117,7 @@ function action(key: PluginMenuAction): void {
       tab.value = 'audit'
       break
     case 'remove':
-      emit('remove', props.plugin)
+      emit('remove', props.plugin, detailLayer)
       break
   }
 }

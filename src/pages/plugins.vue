@@ -69,7 +69,7 @@
         <RegistryDiscover ref="discoverPanel" data-testid="plugin-discover-view" @installed="installed" @details="showDetails" />
       </template>
     </PageTabs>
-    <PluginDetail v-if="targetPlugin" :key="targetPlugin.pluginId" :plugin="targetPlugin" :library="library" :initial-tab="detailTab" @close="leaveTarget" @remove="removing = $event" />
+    <PluginDetail v-if="targetPlugin" :key="targetPlugin.pluginId" :plugin="targetPlugin" :library="library" :initial-tab="detailTab" @close="leaveTarget" @remove="confirmRemoval" />
     <div v-else-if="targetId && store.hasSnapshot && !library.loading && !library.error" class="stack gap-2 items-start" data-testid="plugin-target">
       <p class="text-base m-0">
         {{ messages.plugins.notFound(targetId) }}
@@ -78,7 +78,7 @@
       </button>
     </div>
     <PluginInstallConsent v-if="consentPlugin" :plugin="consentPlugin" :library="library" @close="consentPluginId = ''" @approved="finishConsent" />
-    <PluginRemoval v-if="removingPlugin" :plugin="removingPlugin" :library="library" @close="closeRemoval" />
+    <PluginRemoval v-if="removing && removingPlugin" :plugin="removingPlugin" :library="library" :parent-layer="removing.parentLayer" @close="closeRemoval" />
     <PluginReload v-if="reloadingPlugin" :plugin="reloadingPlugin" :library="library" @close="reloadingId = ''" />
     <PluginSync v-if="syncPlugin" :key="syncPlugin.pluginId" ref="rowSync" triggerless :plugin="syncPlugin" :operations="library.operations" />
     <LocalInstallDialog v-if="installOpen" @close="installOpen = false" @installed="installed" />
@@ -135,11 +135,11 @@ const discoverPanel = ref<InstanceType<typeof RegistryDiscover>>()
 const consentPluginId = ref('')
 const pendingPublisher = ref<{ id: string, fingerprint: string }>()
 const detailTab = ref('overview')
-const removing = ref<PluginSnapshot>()
+const removing = ref<{ plugin: PluginSnapshot, parentLayer: symbol | undefined }>()
 const reloadingId = ref('')
 const syncId = ref('')
 const rowSync = ref<InstanceType<typeof PluginSync>>()
-const removingPlugin = computed(() => removing.value && (store.plugin(removing.value.pluginId) ?? removing.value))
+const removingPlugin = computed(() => removing.value && (store.plugin(removing.value.plugin.pluginId) ?? removing.value.plugin))
 const reloadingPlugin = computed(() => store.plugin(reloadingId.value))
 const syncPlugin = computed(() => store.plugin(syncId.value))
 let detailTrigger: HTMLElement | undefined
@@ -162,11 +162,14 @@ function needsAttention(id: string): boolean {
   return publishers.list.some(publisher => publisher.publisherId === id && publisher.trust !== 'trusted')
 }
 function onRemoved(id: string): void {
-  if (targetId.value === id && removing.value?.pluginId !== id)
+  if (targetId.value === id && removing.value?.plugin.pluginId !== id)
     void leaveTarget()
 }
+function confirmRemoval(plugin: PluginSnapshot, parentLayer?: symbol): void {
+  removing.value = { plugin, parentLayer }
+}
 function closeRemoval(): void {
-  const id = removing.value?.pluginId
+  const id = removing.value?.plugin.pluginId
   removing.value = undefined
   if (id === targetId.value && !store.plugin(id))
     void leaveTarget()
@@ -226,7 +229,7 @@ function rowAction(plugin: PluginSnapshot, action: PluginMenuAction): void {
   else if (action === 'update')
     void library.update(plugin)
   else if (action === 'remove')
-    removing.value = plugin
+    confirmRemoval(plugin)
   else if (action === 'reload')
     reloadingId.value = plugin.pluginId
   else if (action === 'sync')

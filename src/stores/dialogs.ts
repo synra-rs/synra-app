@@ -2,15 +2,30 @@ import type { Ref } from 'vue'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, reactive, watch } from 'vue'
 
+export interface DialogLayer {
+  id?: symbol
+  parent?: symbol | undefined
+}
+
 interface DialogRequest {
   priority: number
   dismiss?: () => void
+  parent?: symbol
 }
 
 const useDialogsStore = defineStore('dialogs', () => {
   const requests = reactive(new Map<symbol, DialogRequest>())
   const activeRequest = computed(() => [...requests].sort((a, b) => b[1].priority - a[1].priority)[0])
   const active = computed(() => activeRequest.value?.[0])
+  const visible = computed(() => {
+    const layers = new Set<symbol>()
+    let id = active.value
+    while (id && requests.has(id) && !layers.has(id)) {
+      layers.add(id)
+      id = requests.get(id)?.parent
+    }
+    return layers
+  })
 
   function dismissActive(): boolean {
     const request = activeRequest.value?.[1]
@@ -20,13 +35,17 @@ const useDialogsStore = defineStore('dialogs', () => {
     return true
   }
 
-  return { requests, active, dismissActive }
+  return {
+    requests,
+    active,
+    visible,
+    dismissActive
+  }
 })
 
-/** Suspend presentation, keeping the owning workflow and its draft mounted. */
-export function useDialogVisibility(requested: Ref<boolean>, priority = 0, dismiss?: () => void) {
+/** Keep the active dialog and its explicitly linked parent layers visible. */
+export function useDialogVisibility(requested: Ref<boolean>, priority = 0, dismiss?: () => void, { id = Symbol('dialog'), parent }: DialogLayer = {}) {
   const dialogs = useDialogsStore()
-  const id = Symbol('dialog')
   watch(requested, (open) => {
     if (!open) {
       dialogs.requests.delete(id)
@@ -35,10 +54,12 @@ export function useDialogVisibility(requested: Ref<boolean>, priority = 0, dismi
     const request: DialogRequest = { priority }
     if (dismiss)
       request.dismiss = dismiss
+    if (parent)
+      request.parent = parent
     dialogs.requests.set(id, request)
   }, { immediate: true, flush: 'sync' })
   onScopeDispose(() => dialogs.requests.delete(id))
-  return computed(() => requested.value && dialogs.active === id)
+  return computed(() => requested.value && dialogs.visible.has(id))
 }
 
 /** Handle the mobile back action at the highest visible dialog before leaving the page or app. */

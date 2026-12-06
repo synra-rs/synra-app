@@ -1,12 +1,22 @@
 <template>
   <Teleport to="body">
-    <div v-if="fallback" ref="scrim" class="app-dialog-scrim" :data-surface="surface" aria-hidden="true" @click="cancelFromBackdrop" />
+    <div
+      v-if="fallback"
+      ref="scrim"
+      class="app-dialog-scrim"
+      :style="{ '--app-dialog-depth': legacyDepth }"
+      :data-surface="surface"
+      :data-over-drawer="overDrawer || undefined"
+      aria-hidden="true"
+      @click="cancelFromBackdrop"
+    />
     <dialog
       ref="dialog"
       class="app-dialog"
       :class="[`app-dialog--${surface}`, dialogClass, { 'app-dialog--dragging': dragging }]"
-      :style="{ '--app-dialog-width': `${width}px`, '--app-dialog-height': height && `${height}px`, '--app-sheet-offset': `${offset}px` }"
+      :style="{ '--app-dialog-width': `${width}px`, '--app-dialog-height': height && `${height}px`, '--app-sheet-offset': `${offset}px`, '--app-dialog-depth': legacyDepth }"
       :data-fallback="fallback || undefined"
+      :data-over-drawer="overDrawer || undefined"
       :aria-label="title"
       aria-modal="true"
       role="dialog"
@@ -21,7 +31,7 @@
           <h2 v-if="showTitle" ref="heading" class="app-dialog__title" tabindex="-1">
             {{ title }}
           </h2>
-          <button v-if="closable" type="button" class="synra-button app-dialog__close" data-variant="quiet" :aria-label="messages.window.close" @click="emit('cancel')">
+          <button v-if="closable" type="button" class="synra-button app-dialog__close" data-variant="quiet" :aria-label="messages.window.close" @click="canInteract() && emit('cancel')">
             <span class="i-carbon-close" aria-hidden="true" />
           </button>
         </header>
@@ -39,7 +49,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import { hostEnvironmentKey } from '../app/host-environment'
-import { hideMainFromAssistiveTechnology } from '../app/legacy-dialog'
+import { createLegacyDialogLayer } from '../app/legacy-dialog'
 import { useBottomSheetDrag } from '../composables/use-bottom-sheet-drag'
 import { useDialogMotion } from '../composables/use-dialog-motion'
 import { useNarrowLayout } from '../composables/use-narrow-layout'
@@ -53,6 +63,7 @@ const props = withDefaults(defineProps<{
   title: string
   showTitle?: boolean
   drawer?: boolean
+  overDrawer?: boolean
   drawerAutofocus?: boolean
   unmountContent?: boolean
   dialogClass?: string
@@ -78,17 +89,22 @@ const scrim = ref<HTMLElement>()
 const heading = ref<HTMLElement>()
 const rendered = ref(props.open)
 const fallback = ref(false)
+const legacyDepth = ref(0)
 const surface = ref<'bottom' | 'right' | 'modal'>('modal')
 const bottomSheet = computed(() => surface.value === 'bottom')
 const isDrawer = computed(() => surface.value !== 'modal')
 const swipeClosable = computed(() => props.maskClosable || props.keyboard)
-const drag = useBottomSheetDrag('.app-dialog', () => props.open && bottomSheet.value && swipeClosable.value, () => emit('cancel'))
+const drag = useBottomSheetDrag('.app-dialog', () => canInteract() && bottomSheet.value && swipeClosable.value, () => emit('cancel'))
 const { dragging, offset, stopTracking, resetDrag } = drag
 const motion = useDialogMotion(() => scrim.value)
 let returnFocus: HTMLElement | undefined
 let beganOnBackdrop = false
 let compositionEscape = false
-let restoreBackdropAccessibility: (() => void) | undefined
+let legacyLayer: ReturnType<typeof createLegacyDialogLayer> | undefined
+
+function canInteract(): boolean {
+  return props.open && (legacyLayer?.isTop() ?? true)
+}
 
 watch([bottomSheet, swipeClosable], ([bottom, swipe]) => {
   if (!bottom || !swipe)
@@ -98,9 +114,13 @@ watch([bottomSheet, swipeClosable], ([bottom, swipe]) => {
 watchEffect(() => {
   if (props.open) {
     rendered.value = true
-    surface.value = environment?.value?.kind === 'mobile' || narrow.value
-      ? 'bottom'
-      : props.drawer ? 'right' : 'modal'
+    surface.value = props.overDrawer
+      ? 'modal'
+      : environment?.value?.kind === 'mobile' || narrow.value
+        ? 'bottom'
+        : props.drawer
+          ? 'right'
+          : 'modal'
   }
 }, { flush: 'sync' })
 
@@ -112,24 +132,27 @@ watch([
     return
   if (open) {
     resetDrag()
-    if (!node.open) {
+    if (!node.hasAttribute('open')) {
       const active = document.activeElement
       returnFocus = active instanceof HTMLElement
         ? active
         : undefined
-      if (typeof node.showModal === 'function')
+      if (typeof node.showModal === 'function') {
         node.showModal()
-      else
+        if (props.drawerAutofocus)
+          heading.value?.focus({ preventScroll: true })
+      }
+      else {
         showFallback(node)
-      if (props.drawerAutofocus)
-        heading.value?.focus({ preventScroll: true })
+      }
     }
+    legacyLayer?.present()
     motion.enter(node)
     if (isDrawer.value)
       emit('drawerOpened')
     return
   }
-  if (!node.open)
+  if (!node.hasAttribute('open'))
     return
   stopTracking()
   motion.leave(node, () => finishClose(node))
@@ -142,48 +165,50 @@ function finishClose(node: HTMLDialogElement): void {
   if (props.unmountContent)
     rendered.value = false
   resetDrag()
-  const active = document.activeElement
-  if ((active === document.body || node.contains(active)) && returnFocus?.isConnected)
-    returnFocus.focus({ preventScroll: true })
-  returnFocus = undefined
   emit('closed')
 }
 
 function showFallback(node: HTMLDialogElement): void {
   fallback.value = true
-  node.open = true
-  const firstControl = node.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled), .app-dialog__body')
-  firstControl?.focus({ preventScroll: true })
-  const restoreMain = hideMainFromAssistiveTechnology()
-  const preserveFocus = (event: FocusEvent): void => {
-    const target = event.target
-    if (!(target instanceof HTMLElement) || node.contains(target))
-      return
-    if (props.open)
-      (heading.value ?? firstControl)?.focus({ preventScroll: true })
-    else if (!target.closest('dialog[open]'))
-      target.blur()
-  }
-  document.addEventListener('focusin', preserveFocus)
-  restoreBackdropAccessibility = () => {
-    document.removeEventListener('focusin', preserveFocus)
-    restoreMain()
-  }
+  node.setAttribute('open', '')
+  legacyLayer = createLegacyDialogLayer({
+    node,
+    focus: () => {
+      const initial = props.drawerAutofocus ? heading.value : undefined
+      const field = node.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')
+      const body = node.querySelector<HTMLElement>('.app-dialog__body')
+      ;(initial ?? field ?? body)?.focus({ preventScroll: true })
+    },
+    isInteractive: () => props.open,
+    setDepth: depth => legacyDepth.value = depth
+  })
 }
 
 function closeDialog(node: HTMLDialogElement): void {
-  if (fallback.value) {
+  const previous = returnFocus
+  returnFocus = undefined
+  if (legacyLayer) {
     fallback.value = false
-    node.open = false
-    restoreBackdropAccessibility?.()
-    restoreBackdropAccessibility = undefined
+    node.removeAttribute('open')
+    legacyLayer.release(previous)
+    legacyLayer = undefined
   }
   else {
     node.close()
+    const active = document.activeElement
+    if ((active === document.body || node.contains(active)) && previous?.isConnected) {
+      previous.focus({ preventScroll: true })
+      if (document.activeElement === document.body) {
+        const underlay = previous.closest('dialog[open]')
+        underlay?.querySelector<HTMLElement>('.app-dialog__title, .app-dialog__body')?.focus({ preventScroll: true })
+      }
+    }
   }
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (!canInteract())
+    return
   if (event.key === 'Escape') {
     compositionEscape = isComposing(event) || event.defaultPrevented
     if (fallback.value && !compositionEscape) {
@@ -191,12 +216,12 @@ function onKeydown(event: KeyboardEvent): void {
       cancelFromKeyboard()
     }
   }
-  if (event.key !== 'Tab' || !props.open || !dialog.value)
+  if (event.key !== 'Tab' || !dialog.value)
     return
   const controls = Array.from(dialog.value.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], summary, [tabindex]'))
     .filter(control => control.tabIndex >= 0 && !control.matches(':disabled') && control.getClientRects().length > 0)
   const first = controls[0]
-  const last = controls.at(-1)
+  const last = controls[controls.length - 1]
   if (!controls.includes(document.activeElement as HTMLElement) || document.activeElement === (event.shiftKey ? first : last)) {
     event.preventDefault()
     const target = event.shiftKey ? last : first
@@ -205,7 +230,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function cancelFromKeyboard(): void {
-  if (props.open && props.keyboard && !compositionEscape)
+  if (canInteract() && props.keyboard && !compositionEscape)
     emit('cancel')
   compositionEscape = false
 }
@@ -221,14 +246,14 @@ function onBackdropClick(event: MouseEvent): void {
 }
 
 function cancelFromBackdrop(): void {
-  if (props.open && props.maskClosable)
+  if (canInteract() && props.maskClosable)
     emit('cancel')
 }
 
 onBeforeUnmount(() => {
   motion.cancel()
   stopTracking()
-  if (dialog.value?.open)
+  if (dialog.value?.hasAttribute('open'))
     closeDialog(dialog.value)
 })
 </script>

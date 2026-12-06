@@ -1,17 +1,19 @@
 import type { Ref } from 'vue'
+import type { DialogLayer } from '../stores/dialogs'
 import { computed, ref, watch } from 'vue'
 import { useDialogVisibility } from '../stores/dialogs'
 
 interface DialogOptions {
   requested?: Ref<boolean>
   canClose?: () => boolean
+  layer?: DialogLayer
 }
 
 export function useAnimatedDialog(priority: number, onClose: () => void, options: DialogOptions = {}) {
   const requested = options.requested ?? ref(true)
   const closing = ref(false)
-  const active = useDialogVisibility(requested, priority, close)
-  const visible = computed(() => active.value && !closing.value)
+  const presented = useDialogVisibility(requested, priority, close, options.layer)
+  const visible = computed(() => presented.value && !closing.value)
   let complete: (() => void) | undefined
 
   watch(requested, (open) => {
@@ -29,7 +31,7 @@ export function useAnimatedDialog(priority: number, onClose: () => void, options
   function leave(after: () => void): void {
     if (closing.value)
       return
-    if (!active.value) {
+    if (!presented.value) {
       after()
       return
     }

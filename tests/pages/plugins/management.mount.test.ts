@@ -2,7 +2,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 import { finishDialogExit } from '../../components/dialog-motion.testkit'
-import { activeDialog, answer, card, click, clickBody, ErrorNotice, messages, mocks, mountPage, PluginReload, PluginRemoval, usePluginsStore } from './workflow.testkit'
+import { activeDialog, answer, card, click, clickBody, ErrorNotice, messages, mocks, mountPage, PluginDetail, PluginReload, PluginRemoval, usePluginsStore } from './workflow.testkit'
 
 async function removal() {
   const page = await mountPage('/plugins?plugin=%40acme%2Freader')
@@ -25,7 +25,7 @@ it('opens routine update details when addedCapabilities is omitted', async () =>
   expect(document.body.textContent).toContain(messages.plugins.updateNoNewPermissions)
   expect(document.body.textContent).toContain('2.0')
 })
-it('replaces update checks with a confirmed local reload', async () => {
+it('confirms local reload above the same details drawer', async () => {
   answer({
     plugins_list: [
       card({ localSource: true })
@@ -41,16 +41,24 @@ it('replaces update checks with a confirmed local reload', async () => {
   await click(wrapper, messages.plugins.workflow.more)
   await clickBody(messages.plugins.workflow.reloadAction, 'menuitem')
   const dialog = wrapper.getComponent(PluginReload)
+  const drawer = wrapper.getComponent(PluginDetail).getComponent({ name: 'AppDialog' })
+  expect(drawer.props('open')).toBe(true)
+  expect(dialog.getComponent({ name: 'AppDialog' }).props('open')).toBe(true)
   await activeDialog().get<HTMLInputElement>('input[type="checkbox"]').setValue(true)
   await click(dialog, messages.plugins.workflow.reloadAction)
   expect(mocks.call).toHaveBeenCalledWith('plugins_update', { pluginId: '@acme/reader', removeData: true })
+  await finishDialogExit(dialog)
+  expect(drawer.props('open')).toBe(true)
 })
 it('asks about data and resets the destructive choice after cancellation', async () => {
   const { wrapper, dialog } = await removal()
+  const drawer = wrapper.getComponent(PluginDetail).getComponent({ name: 'AppDialog' })
+  expect(drawer.props('open')).toBe(true)
   expect((activeDialog().get<HTMLInputElement>('input[type="checkbox"]').element).checked).toBe(false)
   await activeDialog().get<HTMLInputElement>('input[type="checkbox"]').setValue(true)
   await click(dialog, messages.plugins.workflow.cancel)
   await finishDialogExit(dialog)
+  expect(drawer.props('open')).toBe(true)
   await click(wrapper, messages.plugins.workflow.more)
   await clickBody(messages.plugins.removeAction, 'menuitem')
   expect((activeDialog().get<HTMLInputElement>('input[type="checkbox"]').element).checked).toBe(false)

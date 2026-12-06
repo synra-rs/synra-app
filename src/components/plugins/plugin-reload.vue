@@ -1,5 +1,5 @@
 <template>
-  <AppDialog :open="visible" :width="440" :title="messages.plugins.workflow.reloadTitle" :closable="!busy" :mask-closable="!busy" :keyboard="!busy" @cancel="close" @closed="finishClose">
+  <AppDialog :open="visible" :over-drawer="!!parentLayer" :width="440" :title="messages.plugins.workflow.reloadTitle" :closable="!busy" :mask-closable="!busy" :keyboard="!busy" @cancel="close" @closed="finishClose">
     <div class="stack gap-4">
       <p class="text-base m-0">
         {{ messages.plugins.workflow.reloadDetail(plugin.title) }}
@@ -34,13 +34,14 @@ import { messages } from '../../messages'
 import AppDialog from '../AppDialog.vue'
 import ErrorNotice from '../ErrorNotice.vue'
 
-const props = defineProps<{ plugin: PluginSnapshot, library: PluginLibrary }>()
+const props = defineProps<{ plugin: PluginSnapshot, library: PluginLibrary, parentLayer?: symbol }>()
 const emit = defineEmits<{ close: [] }>()
 const removeData = ref(false)
 const error = ref<Failure>()
 const busy = computed(() => props.library.operations.busy.has(props.plugin.pluginId))
 const { visible, close, finishClose } = useAnimatedDialog(70, () => emit('close'), {
-  canClose: () => !busy.value
+  canClose: () => !busy.value,
+  layer: { parent: props.parentLayer }
 })
 
 async function reload(): Promise<void> {

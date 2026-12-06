@@ -58,20 +58,29 @@ async function openSync() {
   return { ...page, detail, sync }
 }
 
-it('keeps sync outside the suspended detail and restores that same detail after close', async () => {
+it('keeps the details drawer open under sync and dismisses the top layer first', async () => {
   const { detail, sync } = await openSync()
-  expect(detail.getComponent({ name: 'AppDialog' }).props('open')).toBe(false)
+  const drawer = detail.getComponent({ name: 'AppDialog' })
+  expect(drawer.props('open')).toBe(true)
   expect(sync.getComponent({ name: 'AppDialog' }).props('open')).toBe(true)
   const panel = syncPanel()
   expect(panel.closest('.app-dialog--right')).toBeNull()
   expect(new DOMWrapper(panel).isVisible()).toBe(true)
-  await click(sync, messages.plugins.sync.close)
+  expect(dismissActiveDialog()).toBe(true)
+  await flushPromises()
+  expect(drawer.props('open')).toBe(true)
+  expect(sync.getComponent({ name: 'AppDialog' }).props('open')).toBe(false)
   await finishDialogExit(sync)
-  expect(detail.getComponent({ name: 'AppDialog' }).props('open')).toBe(true)
+  expect(drawer.props('open')).toBe(true)
   await click(detail, messages.plugins.workflow.more)
   await clickBody(messages.plugins.syncAction, 'menuitem')
   expect(sync.getComponent({ name: 'AppDialog' }).props('open')).toBe(true)
   expect(new DOMWrapper(syncPanel()).isVisible()).toBe(true)
+  await click(sync, messages.plugins.sync.close)
+  await finishDialogExit(sync)
+  expect(dismissActiveDialog()).toBe(true)
+  await flushPromises()
+  expect(drawer.props('open')).toBe(false)
 })
 
 it('opens the console during sync and restores the pending workflow when it closes', async () => {

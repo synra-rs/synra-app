@@ -5,6 +5,7 @@
   <AppDialog
     v-slot="{ isDrawer }"
     :open="visible"
+    :over-drawer="!!parentLayer"
     :title="messages.plugins.sync.title(plugin.title)"
     closable
     mask-closable
@@ -99,10 +100,13 @@ import AppDialog from '../AppDialog.vue'
 import DetailsButton from '../DetailsButton.vue'
 import ErrorNotice from '../ErrorNotice.vue'
 
-const props = defineProps<{ plugin: PluginSnapshot, operations: ReturnType<typeof usePluginOperations>, triggerless?: boolean }>()
+const props = defineProps<{ plugin: PluginSnapshot, operations: ReturnType<typeof usePluginOperations>, triggerless?: boolean, parentLayer?: symbol }>()
 const router = inject(routerKey, null)
 const opened = ref(false)
-const { visible, close, finishClose } = useAnimatedDialog(50, release, { requested: opened })
+const { visible, close, finishClose } = useAnimatedDialog(50, release, {
+  requested: opened,
+  layer: { parent: props.parentLayer }
+})
 const plan = ref<SyncPlanDto>()
 const selectedIds = ref<string[]>([])
 const report = ref<SyncReport>()

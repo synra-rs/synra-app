@@ -110,14 +110,18 @@ export async function mountPage(path = '/plugins') {
   return { wrapper, router }
 }
 export function activeDialog(): DOMWrapper<HTMLDialogElement> {
-  const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')
+  const dialog = focusedDialog()
   if (!dialog)
     throw new Error('No open dialog')
   return new DOMWrapper(dialog)
 }
+function focusedDialog(): HTMLDialogElement | undefined {
+  return document.activeElement?.closest<HTMLDialogElement>('dialog[open]')
+    ?? Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1)
+}
 export async function click(wrapper: Pick<VueWrapper, 'findAll'>, text: string): Promise<void> {
   const button = await vi.waitFor(() => {
-    const active = document.querySelector('dialog[open]')
+    const active = focusedDialog()
     const buttons = active
       ? new DOMWrapper(active).findAll('button')
       : wrapper.findAll('button')

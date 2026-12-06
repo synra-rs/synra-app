@@ -37,7 +37,7 @@
         {{ messages.plugins.audit.clear }}
       </button>
     </div>
-    <AppDialog :open="confirmVisible" :title="messages.plugins.audit.clear" :closable="!clearing" :mask-closable="!clearing" :keyboard="!clearing" @cancel="cancelClear">
+    <AppDialog :open="confirmVisible" :over-drawer="!!parentLayer" :title="messages.plugins.audit.clear" :closable="!clearing" :mask-closable="!clearing" :keyboard="!clearing" @cancel="cancelClear" @closed="finishConfirm">
       <p class="text-sm m-0">
         {{ messages.plugins.audit.clearDetail }}
       </p>
@@ -57,21 +57,25 @@
 <script setup lang="ts">
 import { nextTick, ref, toRef, watch } from 'vue'
 import { kernel } from '../../app/kernel'
+import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { usePluginAudit } from '../../features/plugins/audit-state'
 import { messages } from '../../messages'
-import { useDialogVisibility } from '../../stores/dialogs'
 import { formatTime } from '../../utils/locale-format'
 import AppDialog from '../AppDialog.vue'
 import DetailsButton from '../DetailsButton.vue'
 import ErrorNotice from '../ErrorNotice.vue'
 
-const props = defineProps<{ pluginId: string, active: boolean }>()
+const props = defineProps<{ pluginId: string, active: boolean, parentLayer?: symbol }>()
 const { rows, done, error, busy, loading, clearing, setExpanded, loadMore, clear, retry, retryOperation } = usePluginAudit(kernel, toRef(props, 'pluginId'), toRef(props, 'active'))
 const confirming = ref(false)
-const confirmVisible = useDialogVisibility(confirming, 60, cancelClear)
 const summary = ref<HTMLElement>()
 const clearButton = ref<HTMLButtonElement>()
 const cancelButton = ref<HTMLButtonElement>()
+const { visible: confirmVisible, close: cancelClear, leave: leaveConfirm, finishClose: finishConfirm } = useAnimatedDialog(60, () => releaseConfirm(clearButton.value), {
+  requested: confirming,
+  canClose: () => !clearing.value,
+  layer: { parent: props.parentLayer }
+})
 
 watch([
   () => props.active,
@@ -88,20 +92,15 @@ async function askClear(): Promise<void> {
   cancelButton.value?.focus()
 }
 
-async function cancelClear(): Promise<void> {
-  if (clearing.value)
-    return
+async function releaseConfirm(target?: HTMLElement): Promise<void> {
   confirming.value = false
   await nextTick()
-  clearButton.value?.focus()
+  target?.focus()
 }
 
 async function confirmClear(): Promise<void> {
-  if (await clear()) {
-    confirming.value = false
-    await nextTick()
-    summary.value?.focus()
-  }
+  if (await clear())
+    leaveConfirm(() => releaseConfirm(summary.value))
 }
 
 async function retryAudit(): Promise<void> {
