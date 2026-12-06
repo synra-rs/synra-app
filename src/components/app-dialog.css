@@ -6,7 +6,6 @@
   position: fixed;
   z-index: 1300;
   inset: 0;
-  background: rgb(16 29 37 / 46%);
 }
 
 .app-dialog[data-fallback] {
@@ -31,8 +30,54 @@
   box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 24%);
 }
 
-.app-dialog::backdrop {
-  background: rgb(16 29 37 / 46%);
+.app-dialog,
+.app-dialog::backdrop,
+.app-dialog-scrim {
+  --app-dialog-enter: 200ms;
+  --app-dialog-exit: 150ms;
+  --app-dialog-time: var(--app-dialog-exit);
+  --app-dialog-easing: cubic-bezier(.4, 0, .8, .45);
+  opacity: 0;
+  transition: opacity var(--app-dialog-time) var(--app-dialog-easing);
+}
+
+.app-dialog {
+  --app-dialog-from: translateY(6px) scale(.985);
+  transform: var(--app-dialog-from);
+  transition-property: opacity, transform;
+}
+
+.app-dialog::backdrop,
+.app-dialog-scrim {
+  background: rgb(16 29 37 / 36%);
+}
+
+.app-dialog--right,
+.app-dialog--right::backdrop,
+.app-dialog-scrim[data-surface='right'] {
+  --app-dialog-enter: 240ms;
+  --app-dialog-exit: 180ms;
+  --app-dialog-from: translateX(1.5rem);
+}
+
+.app-dialog--bottom,
+.app-dialog--bottom::backdrop,
+.app-dialog-scrim[data-surface='bottom'] {
+  --app-dialog-enter: 280ms;
+  --app-dialog-exit: 220ms;
+  --app-dialog-from: translateY(calc(100% - var(--app-sheet-offset, 0px)));
+}
+
+.app-dialog[data-presented],
+.app-dialog[data-presented]::backdrop,
+.app-dialog-scrim[data-presented] {
+  --app-dialog-time: var(--app-dialog-enter);
+  --app-dialog-easing: cubic-bezier(.22, .78, .22, 1);
+  opacity: 1;
+}
+
+.app-dialog[data-presented] {
+  transform: none;
 }
 
 .app-dialog__panel {
@@ -119,7 +164,9 @@
   border-end-start-radius: 0;
   border-end-end-radius: 0;
   translate: 0 var(--app-sheet-offset, 0px);
-  transition: translate 160ms ease-out;
+  transition-property: opacity, transform, translate;
+  transition-duration: var(--app-dialog-time), var(--app-dialog-time), 160ms;
+  transition-timing-function: var(--app-dialog-easing), var(--app-dialog-easing), ease-out;
 }
 
 .app-dialog--bottom .app-dialog__panel {
@@ -128,15 +175,35 @@
 }
 
 .app-dialog--dragging {
-  transition: none;
+  transition-property: opacity, transform;
 }
 
 body:has(.app-dialog[open]) .debug-bubble {
   visibility: hidden;
 }
 
+@media (prefers-color-scheme: dark) {
+  .app-dialog::backdrop,
+  .app-dialog-scrim {
+    background: rgb(0 0 0 / 52%);
+  }
+}
+
 @media (prefers-contrast: more), (forced-colors: active) {
-  .app-dialog::backdrop {
+  .app-dialog::backdrop,
+  .app-dialog-scrim {
     background: rgb(0 0 0 / 66%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-dialog,
+  .app-dialog::backdrop,
+  .app-dialog-scrim {
+    transition: none;
+  }
+
+  .app-dialog {
+    transform: none;
   }
 }

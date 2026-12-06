@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="fallback" class="app-dialog-scrim" aria-hidden="true" @click="cancelFromBackdrop" />
+    <div v-if="fallback" ref="scrim" class="app-dialog-scrim" :data-surface="surface" aria-hidden="true" @click="cancelFromBackdrop" />
     <dialog
       ref="dialog"
       class="app-dialog"
@@ -41,6 +41,7 @@ import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import { hostEnvironmentKey } from '../app/host-environment'
 import { hideMainFromAssistiveTechnology } from '../app/legacy-dialog'
 import { useBottomSheetDrag } from '../composables/use-bottom-sheet-drag'
+import { useDialogMotion } from '../composables/use-dialog-motion'
 import { useNarrowLayout } from '../composables/use-narrow-layout'
 import { messages } from '../messages'
 import { isComposing } from '../utils/keyboard'
@@ -73,6 +74,7 @@ const emit = defineEmits<{ cancel: [], closed: [], drawerOpened: [] }>()
 const environment = inject(hostEnvironmentKey, undefined)
 const narrow = useNarrowLayout()
 const dialog = ref<HTMLDialogElement>()
+const scrim = ref<HTMLElement>()
 const heading = ref<HTMLElement>()
 const rendered = ref(props.open)
 const fallback = ref(false)
@@ -82,7 +84,7 @@ const isDrawer = computed(() => surface.value !== 'modal')
 const swipeClosable = computed(() => props.maskClosable || props.keyboard)
 const drag = useBottomSheetDrag('.app-dialog', () => props.open && bottomSheet.value && swipeClosable.value, () => emit('cancel'))
 const { dragging, offset, stopTracking, resetDrag } = drag
-let motion: Animation | undefined
+const motion = useDialogMotion(() => scrim.value)
 let returnFocus: HTMLElement | undefined
 let beganOnBackdrop = false
 let compositionEscape = false
@@ -102,32 +104,6 @@ watchEffect(() => {
   }
 }, { flush: 'sync' })
 
-function motionFor(node: HTMLDialogElement, entering: boolean): Animation | undefined {
-  if (fallback.value || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || !node.animate)
-    return undefined
-  const keyframes = {
-    bottom: [
-      { translate: '0 100%', opacity: 0.65 },
-      { translate: `0 ${offset.value}px`, opacity: 1 }
-    ],
-    right: [
-      { translate: '1.5rem 0', opacity: 0 },
-      { translate: '0 0', opacity: 1 }
-    ],
-    modal: [
-      { opacity: 0 },
-      { opacity: 1 }
-    ]
-  }[surface.value]
-  return node.animate(entering
-    ? keyframes
-    : keyframes.reverse(), {
-    duration: entering ? 170 : 130,
-    easing: 'cubic-bezier(.2,.7,.2,1)',
-    fill: 'both'
-  })
-}
-
 watch([
   dialog,
   () => props.open
@@ -135,7 +111,6 @@ watch([
   if (!node)
     return
   if (open) {
-    motion?.cancel()
     resetDrag()
     if (!node.open) {
       const active = document.activeElement
@@ -149,24 +124,15 @@ watch([
       if (props.drawerAutofocus)
         heading.value?.focus({ preventScroll: true })
     }
-    motion = motionFor(node, true)
-    if (motion) {
-      const entry = motion
-      void entry.finished.then(() => entry.cancel(), () => {})
-    }
+    motion.enter(node)
     if (isDrawer.value)
       emit('drawerOpened')
     return
   }
   if (!node.open)
     return
-  motion?.cancel()
   stopTracking()
-  const exit = motion = motionFor(node, false)
-  if (exit)
-    void exit.finished.then(() => finishClose(node), () => {})
-  else
-    finishClose(node)
+  motion.leave(node, () => finishClose(node))
 }, { flush: 'post' })
 
 function finishClose(node: HTMLDialogElement): void {
@@ -175,7 +141,6 @@ function finishClose(node: HTMLDialogElement): void {
   closeDialog(node)
   if (props.unmountContent)
     rendered.value = false
-  motion?.cancel()
   resetDrag()
   const active = document.activeElement
   if ((active === document.body || node.contains(active)) && returnFocus?.isConnected)
@@ -191,8 +156,13 @@ function showFallback(node: HTMLDialogElement): void {
   firstControl?.focus({ preventScroll: true })
   const restoreMain = hideMainFromAssistiveTechnology()
   const preserveFocus = (event: FocusEvent): void => {
-    if (props.open && event.target instanceof Node && !node.contains(event.target))
+    const target = event.target
+    if (!(target instanceof HTMLElement) || node.contains(target))
+      return
+    if (props.open)
       (heading.value ?? firstControl)?.focus({ preventScroll: true })
+    else if (!target.closest('dialog[open]'))
+      target.blur()
   }
   document.addEventListener('focusin', preserveFocus)
   restoreBackdropAccessibility = () => {
@@ -256,7 +226,7 @@ function cancelFromBackdrop(): void {
 }
 
 onBeforeUnmount(() => {
-  motion?.cancel()
+  motion.cancel()
   stopTracking()
   if (dialog.value?.open)
     closeDialog(dialog.value)
