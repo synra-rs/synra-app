@@ -24,6 +24,7 @@ class PluginActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
+    configureSynraWebView(webView)
     pluginView = webView
     // Wry attaches the WebView after this callback; post until its parent exists.
     webView.post {
@@ -42,17 +43,19 @@ class PluginActivity : TauriActivity() {
         isAllCaps = false
         gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
         setPadding((16 * resources.displayMetrics.density).toInt(), 0, 0, 0)
+        minimumHeight = (48 * resources.displayMetrics.density).toInt()
         setOnClickListener { finish() }
       }
       container.addView(back, LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, (48 * resources.displayMetrics.density).toInt()
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
       ))
       container.addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
       parent.addView(container, index, layout)
       ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
-        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-        view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-        insets
+        val safeArea = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+          or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+        view.setPadding(safeArea.left, safeArea.top, safeArea.right, safeArea.bottom)
+        WindowInsetsCompat.CONSUMED
       }
       ViewCompat.requestApplyInsets(container)
     }
