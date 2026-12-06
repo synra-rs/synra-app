@@ -15,9 +15,17 @@
   min-width: 0;
 }
 
+.search-palette-toolbar {
+  flex-wrap: wrap;
+}
+
+.search-palette-toolbar > button {
+  margin-inline-start: auto;
+}
+
 .search-palette-field {
-  flex: 1;
-  padding-inline: 0.65rem;
+  flex: 1 0 min(100%, 11rem);
+  padding-inline: clamp(0.5rem, 2vw, 0.65rem);
   border: 1px solid var(--synra-line);
   border-radius: var(--synra-radius-control);
   background: var(--synra-raised);
@@ -45,6 +53,12 @@
 
 .search-palette-field input::placeholder {
   color: var(--synra-ink-dim);
+}
+
+.search-palette-clear {
+  flex: none;
+  inline-size: max(2rem, 44px);
+  padding-inline: 0;
 }
 
 .search-palette-results {
@@ -145,7 +159,7 @@
             :aria-activedescendant="activeId ? optionDomId(activeId) : undefined"
             @keydown="onKeydown"
           >
-          <button v-if="query" type="button" class="synra-button" data-variant="quiet" :aria-label="messages.search.clear" @mousedown.prevent @click="clearQuery">
+          <button v-if="query" type="button" class="synra-button search-palette-clear" data-variant="quiet" :aria-label="messages.search.clear" @mousedown.prevent @click="clearQuery">
             <span class="i-carbon-close" aria-hidden="true" />
           </button>
         </div>
