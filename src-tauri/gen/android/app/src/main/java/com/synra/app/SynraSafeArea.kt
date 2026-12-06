@@ -3,14 +3,15 @@ package com.synra.app
 import android.graphics.Rect
 import android.os.Build
 import android.view.View
-import android.view.Window
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 
 /** Fit the Activity's content frame so Wry's WebView and native plugin controls share its bounds. */
-internal fun Window.reserveSynraSafeArea() {
+internal fun AppCompatActivity.reserveSynraSafeArea() {
+  // Use the Activity lookup so AppCompat installs its content frame before we attach the listener.
   val content = findViewById<View>(android.R.id.content)
   val bars = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
   val keyboard = WindowInsetsCompat.Type.ime()
@@ -24,7 +25,7 @@ internal fun Window.reserveSynraSafeArea() {
     val windowBounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       windowManager.currentWindowMetrics.bounds
     } else {
-      decorView.screenBounds()
+      window.decorView.screenBounds()
     }
     val visibleFrame = Rect()
     content.getWindowVisibleDisplayFrame(visibleFrame)

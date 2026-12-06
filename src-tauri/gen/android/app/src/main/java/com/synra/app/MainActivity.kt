@@ -8,7 +8,7 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    window.reserveSynraSafeArea()
+    reserveSynraSafeArea()
   }
 
   override fun onWebViewCreate(webView: WebView) {

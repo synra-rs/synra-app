@@ -15,7 +15,7 @@ class PluginActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    window.reserveSynraSafeArea()
+    reserveSynraSafeArea()
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() = finish()
     })
