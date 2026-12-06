@@ -12,6 +12,14 @@
   z-index: 1301;
 }
 
+.app-dialog-scrim[data-presented] {
+  z-index: 1302;
+}
+
+.app-dialog[data-fallback][data-presented] {
+  z-index: 1303;
+}
+
 .app-dialog {
   position: fixed;
   inset: 0;
