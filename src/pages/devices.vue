@@ -1,20 +1,22 @@
+<style scoped>
+.scan-progress {
+  inline-size: min(100%, 18rem);
+  block-size: 0.5rem;
+  accent-color: var(--synra-primary);
+}
+</style>
+
 <template>
-  <!--
-    A workspace page, but a narrow one: paired and nearby devices are two short lists whose rows carry a name, a
-    platform and a couple of actions. At the shell's full 1200px those actions drifted ~700px from the name they belong
-    to, which is the "controls pulled apart across a wide window" [03 §3](../../design-docs/ui-design/03-shell-and-navigation.md)
-    warns against. The workspace width is therefore capped at 896px — wider than the reading measure, because the rows
-    hold a name and an action set on one line, and narrower than a full workspace, because nothing here fills it.
-  -->
-  <section class="pb-4 max-w-4xl min-w-0" data-page-width="narrow-workspace">
+  <section class="pb-6 max-w-[48rem] min-w-0" data-page-width="narrow-workspace">
     <div class="stack gap-4 sm:gap-6">
       <PageHeader ref="pageHeader" :title="messages.devices.title" tabindex="-1">
-        <AButton v-if="scanState" size="small" class="touch-row-action" :loading="cancellingScan" :disabled="cancellingScan" @click="cancelScan">
+        <button v-if="scanState" type="button" class="synra-button" :aria-busy="cancellingScan" :disabled="cancellingScan" @click="cancelScan">
           {{ messages.devices.cancelScan }}
-        </AButton>
-        <AButton v-else size="small" type="primary" class="touch-row-action" :loading="startingScan" :disabled="scanning" @click="scan">
+        </button>
+        <button v-else type="button" data-variant="primary" class="synra-button" :aria-busy="startingScan" :disabled="(scanning) || (startingScan)" @click="scan">
+          <span class="i-carbon-radar" aria-hidden="true" />
           {{ startingScan ? messages.devices.scanning : messages.devices.scan }}
-        </AButton>
+        </button>
       </PageHeader>
 
       <div v-if="snapshotError" class="stack gap-2">
@@ -23,9 +25,9 @@
           {{ messages.devices.knownOnly }}
         </p>
         <div>
-          <AButton :loading="refreshing" :disabled="refreshing" @click="refresh()">
+          <button type="button" class="synra-button" :aria-busy="refreshing" :disabled="refreshing" @click="refresh()">
             {{ messages.devices.refresh }}
-          </AButton>
+          </button>
         </div>
       </div>
       <p v-if="notice" class="text-base m-0" role="status">
@@ -35,30 +37,31 @@
         <p class="text-base m-0" role="status">
           {{ messages.devices.missingTarget }}
         </p>
-        <AButton class="touch-row-action" @click="dismissMissingTarget">
+        <button type="button" class="synra-button" @click="dismissMissingTarget">
           {{ messages.devices.showDevices }}
-        </AButton>
+        </button>
       </div>
 
-      <div v-if="scanning || scanReport || scanError" class="stack gap-2" aria-live="polite">
+      <div v-if="scanning || scanReport || scanError" class="synra-feedback stack gap-2" aria-live="polite">
         <div v-if="scanError" class="stack gap-2">
           <ErrorNotice :code="scanError.code" :params="scanError.params" :actions="scanError.actions?.filter(action => action.kind !== 'retry')" />
           <p v-if="devices.cards.length" class="text-sm text-ink-dim m-0">
             {{ messages.devices.scanFailedKnown }}
           </p>
           <div v-if="scanError.retryable">
-            <AButton :disabled="cancellingScan || (!failedCancelId && scanning)" @click="retryScan">
+            <button type="button" class="synra-button" :disabled="cancellingScan || (!failedCancelId && scanning)" @click="retryScan">
               {{ messages.actions.retry }}
-            </AButton>
+            </button>
           </div>
         </div>
-        <p v-else class="text-base text-ink-dim m-0 row flex-wrap gap-2">
+        <p v-else class="text-base m-0 row flex-wrap gap-2">
           <span v-if="scanning" class="i-carbon-circle-dash animate-spin" aria-hidden="true" />
           <span>{{ scanReport === 'finished' && !scanning && !nearby.length ? messages.devices.scanEmpty : scanSummary }}</span>
           <span v-if="scanState">{{ messages.devices.scanProgress }} {{ scanState.found }}</span>
         </p>
+        <progress v-if="scanState && scanState.totalMs > 0 && !scanError" class="scan-progress" :aria-label="messages.devices.scanning" :value="scanState.elapsedMs" :max="scanState.totalMs" />
         <DetailsButton v-if="scanState" :title="messages.devices.scanDetails">
-          <dl class="m-0 py-2 gap-2 grid">
+          <dl class="m-0 py-2 gap-2 grid grid-cols-[auto_minmax(0,1fr)]">
             <dt>{{ messages.devices.scanId }}</dt><dd class="font-mono m-0 break-all">
               {{ scanState.scanId }}
             </dd>
@@ -78,39 +81,25 @@
       <p v-if="refreshing && !ready && !devices.cards.length" class="text-base text-ink-dim m-0" role="status">
         {{ messages.devices.loading }}
       </p>
-      <AEmpty v-else-if="ready && !snapshotError && !devices.cards.length && !scanning && !scanReport && !scanError" :description="messages.devices.empty">
-        <template #image>
-          <span class="i-carbon-devices text-xl text-ink-dim" aria-hidden="true" />
-        </template>
-      </AEmpty>
+      <div v-else-if="ready && !snapshotError && !devices.cards.length && !scanning && !scanReport && !scanError" class="synra-empty" role="status">
+        <span class="i-carbon-devices text-2xl text-ink-dim" aria-hidden="true" />
+        <p class="m-0">
+          {{ messages.devices.empty }}
+        </p>
+      </div>
 
-      <section v-if="devices.paired.length" :aria-label="messages.devices.paired" class="stack gap-0 min-w-0">
-        <h2 ref="pairedHeading" class="text-base font-medium m-0" tabindex="-1">
-          {{ messages.devices.paired }}
+      <section v-for="group in groups" :key="group.id" class="stack gap-2 min-w-0" :aria-labelledby="`device-group-${group.id}`">
+        <h2 :id="`device-group-${group.id}`" class="text-base font-semibold m-0 row gap-2" tabindex="-1">
+          {{ group.label }}
+          <span class="text-sm text-ink-dim font-normal">{{ group.cards.length }}</span>
         </h2>
-        <DeviceRow v-for="card in devices.paired" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" @forget="askForget" />
-      </section>
-      <section v-if="nearby.length" :aria-label="messages.devices.nearby" class="stack gap-0 min-w-0">
-        <h2 class="text-base font-medium m-0">
-          {{ messages.devices.nearby }}
-        </h2>
-        <DeviceRow v-for="card in nearby" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" @pair="startPair" />
-      </section>
-      <section v-if="previouslySeen.length" :aria-label="messages.devices.previouslySeen" class="stack gap-0 min-w-0">
-        <h2 class="text-base font-medium m-0">
-          {{ messages.devices.previouslySeen }}
-        </h2>
-        <DeviceRow v-for="card in previouslySeen" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" />
-      </section>
-      <section v-if="blocked.length" :aria-label="messages.devices.blockedDevices" class="stack gap-0 min-w-0">
-        <h2 class="text-base font-medium m-0">
-          {{ messages.devices.blockedDevices }}
-        </h2>
-        <DeviceRow v-for="card in blocked" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" @forget="askForget" />
+        <ul class="synra-list border border-line rounded-surface bg-surface">
+          <DeviceRow v-for="card in group.cards" :key="card.deviceId" :card="card" :target="card.deviceId === targetId" @dismiss-target="clearTarget" @pair="startPair" @forget="askForget" />
+        </ul>
       </section>
     </div>
 
-    <AppDialog v-if="forgetTarget" v-slot="{ isDrawer }" :open="forgetVisible" :title="forgetTarget.blocked ? messages.devices.unblockTitle(forgetTarget.displayName) : messages.devices.forgetTitle(forgetTarget.displayName)" :closable="false" :mask-closable="!forgetting" :keyboard="!forgetting" @cancel="closeForget" @closed="finishForgetClose">
+    <AppDialog v-if="forgetTarget" :open="forgetVisible" :title="forgetTarget.blocked ? messages.devices.unblockTitle(forgetTarget.displayName) : messages.devices.forgetTitle(forgetTarget.displayName)" :closable="false" :mask-closable="!forgetting" :keyboard="!forgetting" @cancel="closeForget" @closed="finishForgetClose">
       <div class="stack gap-4">
         <p class="text-base m-0">
           {{ forgetTarget.blocked ? messages.devices.unblockHelp : messages.devices.forgetHelp }}
@@ -119,13 +108,13 @@
           {{ forgetTarget.deviceId }}
         </p>
         <ErrorNotice v-if="forgetError" :code="forgetError.code" :params="forgetError.params" :actions="forgetError.actions?.filter(action => action.kind !== 'retry')" />
-        <div class="row gap-2 justify-end">
-          <AButton v-if="!isDrawer" ref="keepButton" :disabled="forgetting" @click="closeForget">
+        <div class="row flex-wrap gap-2 justify-end">
+          <button ref="keepButton" type="button" class="synra-button" :disabled="forgetting" @click="closeForget">
             {{ messages.devices.forgetCancel }}
-          </AButton>
-          <AButton type="primary" danger :loading="forgetting" :disabled="forgetting || !(devices.get(forgetTarget.deviceId)?.paired || devices.get(forgetTarget.deviceId)?.blocked)" @click="forget">
+          </button>
+          <button type="button" data-variant="danger" class="synra-button" :aria-busy="forgetting" :disabled="forgetting || !(devices.get(forgetTarget.deviceId)?.paired || devices.get(forgetTarget.deviceId)?.blocked)" @click="forget">
             {{ forgetTarget.blocked ? messages.devices.unblock : messages.devices.forget }}
-          </AButton>
+          </button>
         </div>
       </div>
     </AppDialog>
@@ -134,7 +123,6 @@
 
 <script setup lang="ts">
 import type { DeviceCard, IpcError } from '@synra/protocol'
-import { Button as AButton, Empty as AEmpty } from 'ant-design-vue'
 import { computed, nextTick, onScopeDispose, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { kernel } from '../app/kernel'
@@ -161,6 +149,12 @@ const unpaired = computed(() => devices.cards.filter(card => !card.paired && !ca
 const nearby = computed(() => unpaired.value.filter(card => card.online))
 const previouslySeen = computed(() => unpaired.value.filter(card => !card.online))
 const blocked = computed(() => devices.cards.filter(card => card.blocked))
+const groups = computed(() => [
+  { id: 'paired', label: messages.devices.paired, cards: devices.paired },
+  { id: 'nearby', label: messages.devices.nearby, cards: nearby.value },
+  { id: 'previous', label: messages.devices.previouslySeen, cards: previouslySeen.value },
+  { id: 'blocked', label: messages.devices.blockedDevices, cards: blocked.value }
+].filter(group => group.cards.length))
 function clearTarget() {
   const { device: _device, ...query } = route.query
   return router.replace({ path: route.path, query, hash: route.hash })
@@ -177,8 +171,7 @@ const { visible: forgetVisible, close: closeForget, leave: leaveForget, finishCl
   canClose: () => !forgetting.value
 })
 const notice = ref('')
-const keepButton = ref<InstanceType<typeof AButton>>()
-const pairedHeading = ref<HTMLElement>()
+const keepButton = ref<HTMLButtonElement>()
 const pageHeader = ref<InstanceType<typeof PageHeader>>()
 async function dismissMissingTarget(): Promise<void> {
   await clearTarget()
@@ -196,7 +189,7 @@ async function askForget(card: DeviceCard): Promise<void> {
   forgetError.value = undefined
   await nextTick()
   if (!disposed)
-    keepButton.value?.$el.focus()
+    keepButton.value?.focus()
 }
 async function releaseForget(): Promise<void> {
   forgetTarget.value = undefined
@@ -231,7 +224,7 @@ async function forget(): Promise<void> {
       await refresh(true)
       await nextTick()
       if (!disposed)
-        (pairedHeading.value ?? pageHeader.value?.$el)?.focus()
+        (document.getElementById('device-group-paired') ?? pageHeader.value?.$el)?.focus()
     })
   }
   finally {

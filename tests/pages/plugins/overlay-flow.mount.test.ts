@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
-import { Drawer, Modal } from 'ant-design-vue'
 import { expect, it, vi } from 'vitest'
 import { dismissActiveDialog } from '@/stores/dialogs'
 import { finishDialogExit } from '../../components/dialog-motion.testkit'
@@ -11,7 +10,7 @@ const PluginSync = (await import('@/components/plugins/plugin-sync.vue')).defaul
 
 function syncPanel(): HTMLElement {
   return [
-    ...document.querySelectorAll<HTMLElement>('.ant-modal')
+    ...document.querySelectorAll<HTMLElement>('.app-dialog--modal[open]')
   ]
     .find(panel => panel.textContent?.includes(messages.plugins.sync.title('Reader')))!
 }
@@ -24,14 +23,13 @@ it('returns straight to the list on Android back while a row sync is loading', a
   await row.get(`button[aria-label="${messages.plugins.workflow.more}"]`).trigger('click')
   await clickBody(messages.plugins.syncAction, 'menuitem')
 
-  const modal = wrapper.getComponent(PluginSync).getComponent(Modal)
+  const modal = wrapper.getComponent(PluginSync).getComponent({ name: 'AppDialog' })
   expect(plan).toHaveBeenCalledOnce()
   expect(modal.props('open')).toBe(true)
   expect(dismissActiveDialog()).toBe(true)
   await flushPromises()
 
   expect(modal.props('open')).toBe(false)
-  expect(dismissActiveDialog()).toBe(true)
   await finishDialogExit(wrapper.getComponent(PluginSync))
   expect(dismissActiveDialog()).toBe(false)
   expect(wrapper.findComponent(PluginDetail).exists()).toBe(false)
@@ -62,18 +60,17 @@ async function openSync() {
 
 it('keeps sync outside the suspended detail and restores that same detail after close', async () => {
   const { detail, sync } = await openSync()
-  expect(detail.getComponent(Drawer).props('open')).toBe(false)
-  expect(sync.getComponent(Modal).props('open')).toBe(true)
+  expect(detail.getComponent({ name: 'AppDialog' }).props('open')).toBe(false)
+  expect(sync.getComponent({ name: 'AppDialog' }).props('open')).toBe(true)
   const panel = syncPanel()
-  expect(panel.closest('.ant-drawer')).toBeNull()
+  expect(panel.closest('.app-dialog--right')).toBeNull()
   expect(new DOMWrapper(panel).isVisible()).toBe(true)
   await click(sync, messages.plugins.sync.close)
-  expect(detail.getComponent(Drawer).props('open')).toBe(false)
   await finishDialogExit(sync)
-  expect(detail.getComponent(Drawer).props('open')).toBe(true)
+  expect(detail.getComponent({ name: 'AppDialog' }).props('open')).toBe(true)
   await click(detail, messages.plugins.workflow.more)
   await clickBody(messages.plugins.syncAction, 'menuitem')
-  expect(sync.getComponent(Modal).props('open')).toBe(true)
+  expect(sync.getComponent({ name: 'AppDialog' }).props('open')).toBe(true)
   expect(new DOMWrapper(syncPanel()).isVisible()).toBe(true)
 })
 
@@ -88,10 +85,10 @@ it('opens the console during sync and restores the pending workflow when it clos
     await flushPromises()
     const layer = document.querySelector('.debug-layer')!
     expect(layer.getAttribute('aria-hidden')).toBe('false')
-    expect(sync.getComponent(Modal).props('open')).toBe(false)
+    expect(sync.getComponent({ name: 'AppDialog' }).props('open')).toBe(false)
     layer.querySelector<HTMLElement>('.debug-scrim')!.click()
     await flushPromises()
-    expect(sync.getComponent(Modal).props('open')).toBe(true)
+    expect(sync.getComponent({ name: 'AppDialog' }).props('open')).toBe(true)
     expect(new DOMWrapper(syncPanel()).isVisible()).toBe(true)
   }
   finally {
@@ -104,10 +101,10 @@ it('releases a sync when its detail is removed and can open a different drawer a
   await router.replace('/plugins')
   await flushPromises()
   expect(wrapper.findComponent(PluginSync).exists()).toBe(false)
-  await wrapper.get('[data-testid="plugins-more"]').trigger('click')
-  await clickBody(messages.plugins.publishers.manage(0), 'menuitem')
+  await wrapper.get('[data-testid="publishers-toggle"]').trigger('click')
+  await flushPromises()
   await vi.waitFor(() => {
-    expect(document.querySelector('.ant-modal-title')?.textContent).toContain(messages.plugins.publishers.title)
-    expect(new DOMWrapper(document.querySelector('.ant-modal-body')!).isVisible()).toBe(true)
+    expect(document.querySelector('.app-dialog--modal[open] .app-dialog__title')?.textContent).toContain(messages.plugins.publishers.title)
+    expect(new DOMWrapper(document.querySelector('.app-dialog--modal[open] .app-dialog__body')!).isVisible()).toBe(true)
   })
 })

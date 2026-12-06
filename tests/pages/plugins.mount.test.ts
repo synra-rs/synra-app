@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
-import { Switch } from 'ant-design-vue'
 import { describe, expect, it } from 'vitest'
 import { answer, card, click, clickBody, ErrorNotice, messages, mocks, mountPage, PluginDetail, PluginRow, usePluginsStore } from './plugins/workflow.testkit'
 
@@ -27,7 +26,7 @@ describe('the plugin workspace', () => {
     await filter.setValue('no-match')
     await router.replace('/plugins?plugin=%40acme%2Freader&other=keep')
     await flushPromises()
-    expect(document.querySelector('.ant-drawer-title')?.textContent).toContain('Reader')
+    expect(document.querySelector('.app-dialog[open] .app-dialog__title')?.textContent).toContain('Reader')
     await wrapper.getComponent(PluginDetail).vm.$emit('close')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ other: 'keep' })
@@ -48,10 +47,11 @@ describe('the plugin workspace', () => {
     })
     const { wrapper } = await mountPage()
     const row = wrapper.getComponent(PluginRow)
-    await row.getComponent(Switch).vm.$emit('change', false)
+    const control = row.get<HTMLInputElement>('input[role="switch"]')
+    await control.setValue(false)
     await flushPromises()
     expect(row.getComponent(ErrorNotice).props('code')).toBe('unavailable')
-    expect(row.getComponent(Switch).props('checked')).toBe(true)
+    expect(control.element.checked).toBe(true)
   })
   it('opens only enabled plugins that have a usable interface', async () => {
     answer({
@@ -74,8 +74,8 @@ describe('the plugin workspace', () => {
     const [, headless, disabled, unconfirmed] = wrapper.findAllComponents(PluginRow)
     for (const row of [headless, disabled, unconfirmed])
       expect(row!.find(`button[aria-label="${messages.plugins.openLabel(row!.props('plugin').title)}"]`).exists()).toBe(false)
-    expect(disabled!.findComponent(Switch).exists()).toBe(true)
-    expect(unconfirmed!.findComponent(Switch).exists()).toBe(false)
+    expect(disabled!.find('input[role="switch"]').exists()).toBe(true)
+    expect(unconfirmed!.find('input[role="switch"]').exists()).toBe(false)
   })
   it('draws updates delivered by events without background update checks', async () => {
     await mountPage('/plugins?plugin=%40acme%2Freader')
@@ -89,11 +89,25 @@ describe('the plugin workspace', () => {
       stateReason: 'Paused by the host'
     }))
     await flushPromises()
-    const detail = document.querySelector('.ant-drawer-body')!
+    const detail = document.querySelector('.app-dialog[open] .app-dialog__body')!
     expect(detail.textContent).toContain('2.0.0')
     expect(detail.textContent).toContain('fs:read')
     expect(detail.textContent).toContain('Paused by the host')
     expect(mocks.call.mock.calls.some(([name]) => name === 'plugins_check_update')).toBe(false)
+  })
+  it('supports arrow keys in a row menu and returns focus on Escape', async () => {
+    const { wrapper } = await mountPage()
+    const row = wrapper.getComponent(PluginRow)
+    const trigger = row.get<HTMLButtonElement>('button[aria-haspopup="menu"]')
+    trigger.element.focus()
+    await trigger.trigger('keydown', { key: 'ArrowDown' })
+    const items = row.findAll('[role="menuitem"]')
+    expect(document.activeElement).toBe(items[0]?.element)
+    await items[0]?.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(items[1]?.element)
+    await items[1]?.trigger('keydown', { key: 'Escape' })
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger.element)
   })
   it('checks and clears a no longer available update through the action menu', async () => {
     const { wrapper } = await mountPage('/plugins?plugin=%40acme%2Freader')

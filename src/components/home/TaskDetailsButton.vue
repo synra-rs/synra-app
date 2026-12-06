@@ -23,9 +23,9 @@
         </dt>
         <dd class="m-0 row-between flex-wrap gap-2">
           <span ref="trace" class="font-mono min-w-0 select-text break-all">{{ intent.traceId }}</span>
-          <AButton size="small" @click="copyTrace(intent.traceId)">
+          <button type="button" class="synra-button" @click="copyTrace(intent.traceId)">
             {{ copyLabel }}
-          </AButton>
+          </button>
         </dd>
       </div>
     </dl>
@@ -34,7 +34,6 @@
 
 <script setup lang="ts">
 import type { IntentSnapshot } from '@synra/protocol'
-import { Button as AButton } from 'ant-design-vue'
 import { computed, onScopeDispose, ref } from 'vue'
 import { messages } from '../../messages'
 import { formatTime } from '../../utils/locale-format'

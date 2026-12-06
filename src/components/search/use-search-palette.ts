@@ -39,14 +39,12 @@ export function useSearchPalette() {
   const hasOpenDialog = useHasOpenDialog()
   const { visible, close, leave, finishClose } = useAnimatedDialog(90, closeSearch, { requested: open })
   const query = ref('')
-  const field = ref<{ focus: () => void, $el: HTMLElement }>()
+  const field = ref<HTMLInputElement>()
   const returnFocus = ref<HTMLElement>()
   function setField(value: unknown): void {
-    if (value === field.value)
-      return
-    field.value = value as typeof field.value
-    if (field.value && open.value)
-      void nextTick(focusSearch)
+    field.value = value instanceof HTMLInputElement
+      ? value
+      : undefined
   }
   const activeId = ref<string>()
 
@@ -129,9 +127,10 @@ export function useSearchPalette() {
       .filter(group => group.items.length > 0)
   })
 
-  watch(results, (value) => {
+  const orderedResults = computed(() => grouped.value.flatMap(group => group.items))
+  watch(orderedResults, (value) => {
     activeId.value = value[0]?.id
-  })
+  }, { immediate: true })
 
   function show(trigger?: HTMLElement): void {
     if (hasOpenDialog.value)
@@ -142,16 +141,14 @@ export function useSearchPalette() {
     returnFocus.value = candidate?.isConnected ? candidate : undefined
     open.value = true
     query.value = ''
+    activeId.value = orderedResults.value[0]?.id
     void loadPlugins()
     void nextTick(() => field.value?.focus())
   }
 
   function focusSearch(): void {
     const input = field.value
-    const dialog = input?.$el instanceof HTMLElement
-      ? input.$el.closest('[role="dialog"]')
-      : undefined
-    if (visible.value && input && !dialog?.hasAttribute('inert') && !dialog?.contains(document.activeElement))
+    if (visible.value && input && input.closest('dialog')?.open && document.activeElement === document.body)
       input.focus()
   }
 
@@ -197,7 +194,7 @@ export function useSearchPalette() {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
       return
     event.preventDefault()
-    const list = results.value
+    const list = orderedResults.value
     if (list.length === 0)
       return
     const at = list.findIndex(item => item.id === activeId.value)

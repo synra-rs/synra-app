@@ -30,8 +30,8 @@ describe('the home page', () => {
       expect(details).toBeDefined()
       await details!.trigger('click')
       await flushPromises()
-      expect(document.querySelector('.ant-drawer-open')?.textContent).toContain('01HQ00000000000000000TRACE1')
-      expect(document.querySelector('.ant-drawer-open')?.textContent).toContain(INTENT.pluginId)
+      expect(document.querySelector('dialog[open]')?.textContent).toContain('01HQ00000000000000000TRACE1')
+      expect(document.querySelector('dialog[open]')?.textContent).toContain(INTENT.pluginId)
       const labels = wrapper.findAll('button').map(button => button.text())
       for (const retired of [
         'Share',
@@ -40,7 +40,7 @@ describe('the home page', () => {
         '分享剪贴板'
       ])
         expect(labels).not.toContain(retired)
-      expect(wrapper.findComponent({ name: 'AInput' }).exists()).toBe(false)
+      expect(wrapper.find('input').exists()).toBe(false)
       expect(mocks.call.mock.calls.every(([command]) => [
         'intent_list',
         'transfer_list',
@@ -151,7 +151,7 @@ describe('the home page', () => {
     const wrapper = mount(HomePage)
     try {
       await flushPromises()
-      expect(wrapper.getComponent({ name: 'AEmpty' }).props('description')).toBe(messages.home.empty)
+      expect(wrapper.get('.host-empty').text()).toBe(messages.home.empty)
       expect(wrapper.findAll('h2')).toHaveLength(0)
       expect(wrapper.find('header button').exists()).toBe(false)
       expect(wrapper.text()).not.toContain(DEVICES[0]!.displayName)
@@ -188,7 +188,7 @@ describe('the home page', () => {
     const wrapper = mount(HomePage)
     try {
       await flushPromises()
-      const tasks = wrapper.findAll('.ant-list-item').map(row => row.text())
+      const tasks = wrapper.findAll('.synra-row').map(row => row.text())
       expect(tasks).toHaveLength(4)
       expect(tasks[0]).toContain('Pending plugin')
       expect(tasks[1]).toContain('Failed plugin')

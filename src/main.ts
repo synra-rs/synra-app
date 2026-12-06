@@ -18,6 +18,7 @@ import { router } from './app/router'
 // one line that brings in every colour and every utility is visible in the entry point — an injected stylesheet is a
 // stylesheet nobody can find when it is missing.
 import 'uno.css'
+import '@synra/theme/ui.css'
 
 createApp(App).use(createPinia()).use(router).mount('#app')
 

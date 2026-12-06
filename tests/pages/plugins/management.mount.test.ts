@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
-import { Checkbox } from 'ant-design-vue'
 import { expect, it } from 'vitest'
 import { finishDialogExit } from '../../components/dialog-motion.testkit'
-import { answer, card, click, clickBody, ErrorNotice, messages, mocks, mountPage, PluginReload, PluginRemoval, usePluginsStore } from './workflow.testkit'
+import { activeDialog, answer, card, click, clickBody, ErrorNotice, messages, mocks, mountPage, PluginReload, PluginRemoval, usePluginsStore } from './workflow.testkit'
 
 async function removal() {
   const page = await mountPage('/plugins?plugin=%40acme%2Freader')
@@ -42,19 +41,19 @@ it('replaces update checks with a confirmed local reload', async () => {
   await click(wrapper, messages.plugins.workflow.more)
   await clickBody(messages.plugins.workflow.reloadAction, 'menuitem')
   const dialog = wrapper.getComponent(PluginReload)
-  await dialog.getComponent(Checkbox).get('input').setValue(true)
+  await activeDialog().get<HTMLInputElement>('input[type="checkbox"]').setValue(true)
   await click(dialog, messages.plugins.workflow.reloadAction)
   expect(mocks.call).toHaveBeenCalledWith('plugins_update', { pluginId: '@acme/reader', removeData: true })
 })
 it('asks about data and resets the destructive choice after cancellation', async () => {
   const { wrapper, dialog } = await removal()
-  expect((dialog.getComponent(Checkbox).get('input').element as HTMLInputElement).checked).toBe(false)
-  await dialog.getComponent(Checkbox).get('input').setValue(true)
+  expect((activeDialog().get<HTMLInputElement>('input[type="checkbox"]').element).checked).toBe(false)
+  await activeDialog().get<HTMLInputElement>('input[type="checkbox"]').setValue(true)
   await click(dialog, messages.plugins.workflow.cancel)
   await finishDialogExit(dialog)
-  await wrapper.get('[data-testid="plugins-more"]').trigger('click')
+  await click(wrapper, messages.plugins.workflow.more)
   await clickBody(messages.plugins.removeAction, 'menuitem')
-  expect((wrapper.getComponent(PluginRemoval).getComponent(Checkbox).get('input').element as HTMLInputElement).checked).toBe(false)
+  expect((activeDialog().get<HTMLInputElement>('input[type="checkbox"]').element).checked).toBe(false)
   expect(mocks.call.mock.calls.some(([command]) => command === 'plugins_uninstall')).toBe(false)
 })
 it('removes the selected plugin and returns to its list with data kept by default', async () => {
@@ -122,8 +121,10 @@ it('binds publisher trust to the full fingerprint and preserves failed decisions
     })
   })
   const { wrapper } = await mountPage()
-  await wrapper.get('[data-testid="plugins-more"]').trigger('click')
-  await clickBody(messages.plugins.publishers.manage(1), 'menuitem')
+  const publishers = wrapper.get('[data-testid="publishers-toggle"]')
+  expect(publishers.attributes('aria-label')).toBe(messages.plugins.publishers.manage(1))
+  await publishers.trigger('click')
+  await flushPromises()
   await click(wrapper, messages.plugins.publishers.trust)
   expect(mocks.call).toHaveBeenCalledWith('plugins_publisher_decide', { publisherId: publisher.publisherId, fingerprint: publisher.fingerprint, trust: 'trusted' })
   await flushPromises()

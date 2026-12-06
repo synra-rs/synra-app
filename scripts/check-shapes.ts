@@ -7,7 +7,7 @@ import { checkErrorContract } from './checks/error-contract'
 import { checkFacadeIsFresh } from './checks/facade'
 import { checkPluginEventContract } from './checks/plugin-event-contract'
 import { checkRegistryContract } from './checks/registry-contract'
-import { checkControlNames, checkCornerLadder, checkDevServerContract, checkDialogNames, checkFocusableNames, checkMobileViewportLock, checkNativeButtons, checkPageButtons, checkTerminalTouchPath, checkTouchBreakpoints } from './checks/ui'
+import { checkControlNames, checkCornerLadder, checkDevServerContract, checkDialogNames, checkFocusableNames, checkMobileViewport, checkNativeButtons, checkPageButtons, checkTerminalTouchPath, checkTouchBreakpoints } from './checks/ui'
 
 await checkInjection()
 await checkSingleDeclarations()
@@ -21,7 +21,7 @@ checkPluginEventContract()
 checkRegistryContract()
 await checkFacadeIsFresh()
 await checkPageButtons()
-await checkMobileViewportLock()
+await checkMobileViewport()
 await checkTerminalTouchPath()
 await checkDevServerContract()
 await checkDialogNames()

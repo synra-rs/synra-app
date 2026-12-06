@@ -5,26 +5,26 @@
         {{ messages.plugins.workflow.localHelp }}
       </p>
       <div class="row flex-wrap gap-2">
-        <AButton type="primary" :loading="choosing" :disabled="installing" @click="choose(false)">
+        <button type="button" class="synra-button" :aria-busy="choosing" :disabled="(installing) || (choosing)" @click="choose(false)">
           {{ messages.plugins.choosePackage }}
-        </AButton>
-        <AButton :loading="choosing" :disabled="installing" @click="choose(true)">
+        </button>
+        <button type="button" class="synra-button" :aria-busy="choosing" :disabled="(installing) || (choosing)" @click="choose(true)">
           {{ messages.plugins.chooseDirectory }}
-        </AButton>
+        </button>
       </div>
       <div class="stack gap-1">
         <label :for="pathId" class="text-sm text-ink-dim">{{ messages.plugins.workflow.manualPath }}</label>
-        <AInput :id="pathId" v-model:value="path" :placeholder="messages.plugins.installPath" :disabled="installing || choosing" @keydown="guardCompositionEscape" @press-enter="submit" />
+        <input :id="pathId" v-model="path" class="synra-input" :placeholder="messages.plugins.installPath" :disabled="installing || choosing" spellcheck="false" autocapitalize="none" @keydown="guardCompositionEscape" @keydown.enter="submit">
       </div>
       <ErrorNotice v-if="error" :code="error.code" :detail="error.detail" :actions="error.actions?.filter(action => action.kind !== 'retry')" />
     </div>
     <template #footer>
-      <AButton :disabled="installing || choosing" @click="close">
+      <button type="button" class="synra-button" :disabled="installing || choosing" @click="close">
         {{ messages.plugins.workflow.cancel }}
-      </AButton>
-      <AButton type="primary" :loading="installing" :disabled="!path.trim() || choosing" data-testid="install-submit" @click="install">
+      </button>
+      <button type="button" data-variant="primary" class="synra-button" :aria-busy="installing" :disabled="(!path.trim() || choosing) || (installing)" data-testid="install-submit" @click="install">
         {{ messages.plugins.installAction }}
-      </AButton>
+      </button>
     </template>
   </AppDialog>
 </template>
@@ -32,7 +32,6 @@
 <script setup lang="ts">
 import type { InstallReport } from '@synra/protocol'
 import type { Failure } from '../../features/plugins/actions'
-import { Button as AButton, Input as AInput } from 'ant-design-vue'
 import { onScopeDispose, ref, useId } from 'vue'
 import { kernel } from '../../app/kernel'
 import { useAnimatedDialog } from '../../composables/use-animated-dialog'

@@ -1,7 +1,6 @@
 import type { PluginSnapshot } from '@synra/protocol'
 import type { VueWrapper } from '@vue/test-utils'
-import { flushPromises, mount } from '@vue/test-utils'
-import { Button } from 'ant-design-vue'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -110,14 +109,24 @@ export async function mountPage(path = '/plugins') {
   await flushPromises()
   return { wrapper, router }
 }
-export async function click(wrapper: Pick<VueWrapper, 'findAllComponents'>, text: string): Promise<void> {
+export function activeDialog(): DOMWrapper<HTMLDialogElement> {
+  const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')
+  if (!dialog)
+    throw new Error('No open dialog')
+  return new DOMWrapper(dialog)
+}
+export async function click(wrapper: Pick<VueWrapper, 'findAll'>, text: string): Promise<void> {
   const button = await vi.waitFor(() => {
-    const found = wrapper.findAllComponents(Button).find(button => button.text().replace(/\s/g, '') === text.replace(/\s/g, ''))
+    const active = document.querySelector('dialog[open]')
+    const buttons = active
+      ? new DOMWrapper(active).findAll('button')
+      : wrapper.findAll('button')
+    const found = buttons.find(button => button.attributes('role') !== 'tab' && button.text().replace(/\s/g, '') === text.replace(/\s/g, ''))
     if (!found)
       throw new Error(`Button not found: ${text}`)
     return found
   })
-  await button.trigger('click')
+  ;(button.element as HTMLButtonElement).click()
   await flushPromises()
 }
 export async function clickBody(text: string, role = 'button'): Promise<void> {

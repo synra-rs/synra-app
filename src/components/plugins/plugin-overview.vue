@@ -3,7 +3,7 @@
     <p v-if="plugin.description" class="text-base m-0">
       {{ plugin.description }}
     </p>
-    <dl class="text-base m-0 gap-x-4 gap-y-3 grid grid-cols-[auto_minmax(0,1fr)]">
+    <dl class="synra-list text-sm m-0 px-3 py-3 border border-line rounded-surface bg-surface gap-x-4 gap-y-3 grid grid-cols-[minmax(4rem,1fr)_minmax(0,2fr)]">
       <dt class="text-ink-dim">
         {{ messages.plugins.pluginId }}
       </dt><dd class="font-mono m-0 break-all">
@@ -20,13 +20,15 @@
         {{ plugin.publisher }}
       </dd>
     </dl>
-    <p v-if="plugin.stateReason" class="text-base text-warn m-0">
-      {{ plugin.stateReason }}
-    </p>
-    <p v-if="plugin.health && plugin.health.health !== 'good'" class="text-base text-warn m-0">
-      {{ messages.plugins.healthLabel(plugin.health.health) }}
-    </p>
-    <div v-if="plugin.update" class="p-3 border border-line rounded-control stack gap-2">
+    <div v-if="plugin.stateReason || (plugin.health && plugin.health.health !== 'good')" class="synra-feedback stack gap-2" data-tone="warning">
+      <p v-if="plugin.stateReason" class="text-base m-0">
+        {{ plugin.stateReason }}
+      </p>
+      <p v-if="plugin.health && plugin.health.health !== 'good'" class="text-sm m-0">
+        {{ messages.plugins.healthLabel(plugin.health.health) }}
+      </p>
+    </div>
+    <div v-if="plugin.update" class="synra-feedback stack gap-2" :data-tone="plugin.update.needsNewConsent ? 'warning' : 'neutral'">
       <p class="text-base m-0">
         {{ messages.plugins.updateFound.replace('{version}', plugin.update.version) }}
       </p>

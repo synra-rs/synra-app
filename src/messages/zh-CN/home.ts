@@ -2,6 +2,7 @@ import type { LocaleEntries } from '../types'
 
 export const home = {
   'home.title': '首页',
+  'home.loading': '正在读取活动…',
   'home.empty': '任务、传输进度和收到的文件会显示在这里。',
   'home.workspace.favorites': '常用插件',
   'home.workspace.unfavorite': name => `将 ${name} 移出常用插件`,

@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import { ConfigProvider } from 'ant-design-vue'
 import { createPinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -79,7 +78,7 @@ it('restores language before visiting settings and updates navigation, document 
     expect(wrapper.text()).toContain('首页')
     expect(wrapper.text()).toContain('设置')
     expect(document.documentElement.lang).toBe('zh-CN')
-    expect(wrapper.findComponent(ConfigProvider).props('locale')?.locale).toBe('zh-cn')
+
     useSettingsStore(pinia).apply({
       type: 'configUpdated',
       payload: {
@@ -91,7 +90,6 @@ it('restores language before visiting settings and updates navigation, document 
     expect(wrapper.text()).toContain('Home')
     expect(wrapper.text()).toContain('Settings')
     expect(document.documentElement.lang).toBe('en')
-    expect(wrapper.findComponent(ConfigProvider).props('locale')?.locale).toBe('en')
   }
   finally {
     wrapper.unmount()
@@ -116,7 +114,8 @@ it('renders only the four page destinations in mobile navigation', async () => {
     }
   })
   try {
-    expect(wrapper.findAll('button')).toHaveLength(4)
+    expect(wrapper.findAll('nav a')).toHaveLength(4)
+    expect(wrapper.findAll('nav a[aria-current="page"]')).toHaveLength(1)
     expect(wrapper.find('[data-testid="search-entry"]').exists()).toBe(false)
   }
   finally {
@@ -125,10 +124,6 @@ it('renders only the four page destinations in mobile navigation', async () => {
 })
 
 it('names the page menu, so its four links are not offered from nowhere', async () => {
-  // ★ `AMenu` renders `<ul role="menu">` with no accessible name of its own. Without one a screen reader offers
-  //   "Home", "Devices", "Plugins", "Settings" as four links with nothing saying they are this window's pages —
-  //   `bsk_inspect`'s tree showed a bare `menu` above them. The name is `messages.app.navigation`, the same object the
-  //   four labels come from, so a page rename cannot leave the name behind.
   window.matchMedia = vi.fn().mockReturnValue({
     matches: true,
     addEventListener() {},
@@ -176,8 +171,8 @@ it('names the page menu, so its four links are not offered from nowhere', async 
   })
   try {
     await flushPromises()
-    const menu = wrapper.findAll('[role="menu"]').find(candidate => candidate.find('[role="menuitem"]').exists())
-    expect(menu, 'the page menu is missing').toBeDefined()
+    const menu = wrapper.find('nav')
+    expect(menu.exists(), 'the page navigation is missing').toBe(true)
     expect(menu?.attributes('aria-label')).toBe(messages.app.navigation)
   }
   finally {
@@ -185,9 +180,6 @@ it('names the page menu, so its four links are not offered from nowhere', async 
   }
 })
 it('still names the device when the sidebar is a rail', async () => {
-  // ★ The rail hides `displayName`, `platform` and the version. That leaves an `AAvatar` holding one
-  //   `aria-hidden` laptop glyph — an unnamed square, to a screen reader and to the eye. The name moves onto
-  //   the avatar instead of disappearing with the text beside it.
   globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   const pinia = createPinia()
   useDevicesStore(pinia).applySnapshot({ identity: IDENTITY, devices: [] })
@@ -211,7 +203,7 @@ it('still names the device when the sidebar is a rail', async () => {
     await flushPromises()
     // The rail is the state where the name is gone from the text.
     expect(wrapper.text()).not.toContain(IDENTITY.displayName)
-    const avatar = wrapper.find('.ant-avatar')
+    const avatar = wrapper.find('.app-navigation__device[role="img"]')
     expect(avatar.exists(), 'the device avatar is missing').toBe(true)
     expect(avatar.attributes('aria-label'), 'the rail avatar names nothing').toBe(IDENTITY.displayName)
     expect(avatar.attributes('title'), 'no hover name either').toBe(IDENTITY.displayName)

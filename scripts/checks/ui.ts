@@ -1,22 +1,32 @@
 import { readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
-import { synraAntdFloatingCss } from '@synra/theme/antd'
+import { createRequire } from 'node:module'
+import { dirname, join, relative } from 'node:path'
 import { failures, here, notes, sources } from './common'
 
 export async function checkPageButtons(): Promise<void> {
-  const config = await readFile(join(here, 'uno.config.ts'), 'utf8')
-  const css = synraAntdFloatingCss()
-  if (!config.includes('synraAntdFloatingCss()') || !css.includes('@media (any-pointer: coarse)') || !css.includes('var(--synra-control-touch)'))
-    failures.push({ check: 'page-buttons', detail: 'Shared control density and coarse pointer targets must be installed by the theme preflight' })
-  notes.push('page-buttons: shared theme owns desktop density and coarse pointer targets')
+  const require = createRequire(import.meta.url)
+  const entry = require.resolve('@synra/theme/ui.css')
+  const [main, palette, controls] = await Promise.all([
+    readFile(join(here, 'src', 'main.ts'), 'utf8'),
+    readFile(join(dirname(entry), 'palette.css'), 'utf8'),
+    readFile(join(dirname(entry), 'controls.css'), 'utf8')
+  ])
+  const sharedTargets = /@media\s*\((?:any-)?pointer:\s*coarse\)[\s\S]*?--synra-control-height:/.test(palette)
+    && controls.includes('min-block-size: var(--synra-control-height)')
+  if (!main.includes('import \'@synra/theme/ui.css\'') || !sharedTargets)
+    failures.push({ check: 'page-buttons', detail: 'The host must load the shared controls with adaptive pointer targets' })
+  notes.push('page-buttons: shared theme supplies adaptive control targets')
 }
 
-export async function checkMobileViewportLock(): Promise<void> {
+export async function checkMobileViewport(): Promise<void> {
   const html = await readFile(join(here, 'index.html'), 'utf8')
   const viewport = /<meta\s+name="viewport"[^>]*>/i.exec(html)?.[0] ?? ''
-  if (!viewport || !/user-scalable\s*=\s*no/i.test(viewport) || !/maximum-scale\s*=\s*1(?:\.0+)?/i.test(viewport))
-    failures.push({ check: 'mobile-viewport-lock', detail: 'The mobile viewport must keep the app surface at a fixed zoom' })
-  notes.push('mobile-viewport-lock: app surface keeps software style fixed zoom')
+  if (!/width=device-width/i.test(viewport) || !/user-scalable\s*=\s*no/i.test(viewport)
+    || !/maximum-scale\s*=\s*1(?:\.0+)?[,\s"]/i.test(viewport)
+    || !/viewport-fit=cover/i.test(viewport)) {
+    failures.push({ check: 'mobile-viewport', detail: 'The mobile viewport must support the native canvas and safe areas' })
+  }
+  notes.push('mobile-viewport: native zoom and safe-area behavior')
 }
 
 export async function checkTerminalTouchPath(): Promise<void> {
@@ -43,56 +53,31 @@ export async function checkDevServerContract(): Promise<void> {
 }
 
 export async function checkDialogNames(): Promise<void> {
-  const files = await sources(join(here, 'src'))
   let counted = 0
-  for (const file of files) {
+  for (const file of await sources(join(here, 'src'))) {
     if (!file.endsWith('.vue'))
       continue
     const text = await readFile(file, 'utf8')
-    let index = text.indexOf('<AModal')
-    while (index !== -1) {
-      // ★ The opening tag ends at the first `>` that is not inside a quoted value. `indexOf('>')` was the first
-      //   version, and it is wrong: `DevicesPage` writes `:get-container="() => document.body"`, so its arrow put a
-      //   `>` two attributes before `:title`. It happened to survive because `:title` came first there — the next
-      //   dialog to put an arrow ahead of its title would have been reported as unnamed while being named.
-      const after = text.slice(index)
-      const end = /^(?:"[^"]*"|'[^']*'|[^>"'])*>/.exec(after)
-      const close = end
-        ? index + end[0].length - 1
-        : -1
-      const tag = text.slice(index, close === -1
-        ? undefined
-        : close)
+    for (const match of text.matchAll(/<(AppDialog|dialog|section)\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g)) {
+      const tag = match[0]
+      if (match[1] === 'section' && !tag.includes('role="dialog"'))
+        continue
       counted += 1
-      if (!/:title=|:wrap-props=/.test(tag)) {
-        const line = text.slice(0, index).split('\n').length
-        failures.push({
-          check: 'dialog-names',
-          detail: `${relative(here, file)}:${line.toString()} opens a dialog with neither \`:title\` nor \`:wrap-props=\``
-        })
+      if (!(/\s:?(?:aria-label(?:ledby)?|title)=/.test(tag))) {
+        const line = text.slice(0, match.index).split('\n').length
+        failures.push({ check: 'dialog-names', detail: `${relative(here, file)}:${line} opens an unnamed dialog` })
       }
-      index = text.indexOf('<AModal', index + 1)
     }
   }
-  notes.push(`dialog-names: ${counted.toString()} dialog(s) are named`)
+  notes.push(`dialog-names: ${counted.toString()} dialogs are named`)
 }
 
 export async function checkControlNames(): Promise<void> {
   const files = await sources(join(here, 'src'))
-  // ★ `AInput` and `ATextarea` are here because they were the next two that could be unnamed, and one was: the plugin
-  //   filter carried a `placeholder` and nothing else. A placeholder is not a name — a screen reader may or may not
-  //   announce it, and it disappears the moment there is text, exactly when the user needs to know what the field is.
-  //   `ASearchPalette`'s field had both, which is what made the difference visible.
-  //
-  // ★ `ASwitch` and `ACheckbox` are deliberately absent: every one in the tree is either named by `aria-label` or is a
-  //   `<label>`/child that names itself, and a control that names itself by its own text is not something this scan can
-  //   judge from the opening tag — asking them for an attribute would be a false failure (the devices page's step
-  //   select is the same shape, and it is correct).
   const controls = [
-    { tag: 'ASelect', pattern: /<ASelect\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g },
-    { tag: 'AInputNumber', pattern: /<AInputNumber\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g },
-    { tag: 'AInput', pattern: /<AInput\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g },
-    { tag: 'ATextarea', pattern: /<ATextarea\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g }
+    { tag: 'select', pattern: /<select\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g },
+    { tag: 'input', pattern: /<input\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g },
+    { tag: 'textarea', pattern: /<textarea\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g }
   ] as const
   const counts: string[] = []
   for (const { tag, pattern } of controls) {
@@ -102,8 +87,10 @@ export async function checkControlNames(): Promise<void> {
         continue
       const text = await readFile(file, 'utf8')
       for (const match of text.matchAll(pattern)) {
+        if (/type="hidden"/.test(match[0]))
+          continue
         counted += 1
-        if (/aria-label|:id=|id=|:aria-labelledby/.test(match[0]))
+        if (/\s:?(?:aria-label(?:ledby)?|id)=/.test(match[0]))
           continue
         // Named by containment: something between the control and the nearest `<label>` opening tag.
         const before = text.slice(0, match.index)
@@ -177,6 +164,8 @@ export async function checkNativeButtons(): Promise<void> {
     //   `control-names` each had (16.155, 16.156).
     for (const match of code.matchAll(/<button\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g)) {
       counted += 1
+      if (/\bsynra-button\b/.test(match[0]) || /\bsearch-palette-option\b/.test(match[0]))
+        continue
       const noBorder = /border-0|border-none/.test(match[0])
       const noFill = /bg-transparent/.test(match[0])
       if (!noBorder || !noFill) {
@@ -191,7 +180,7 @@ export async function checkNativeButtons(): Promise<void> {
   }
   notes.push(`native-buttons: ${counted.toString()} native \`<button>\`${counted === 1
     ? ''
-    : 's'} clear the user agent look`)
+    : 's'} use shared or explicit styles`)
 }
 
 export async function checkFocusableNames(): Promise<void> {

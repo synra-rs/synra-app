@@ -1,14 +1,41 @@
 <style scoped>
+.settings-row {
+  display: grid;
+  min-block-size: 3.25rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-block: 0.625rem;
+}
+
+.settings-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.settings-row.stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stacked .settings-control {
+  align-items: flex-start;
+}
+
+.settings-feedback-slot {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
 .settings-feedback-slot:empty {
   display: none;
 }
 </style>
 
 <template>
-  <div
-    class="py-3 gap-x-3 gap-y-2 grid min-h-11 min-w-0 items-center sm:gap-x-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
-    :class="stacked ? 'grid-cols-[minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]'"
-  >
+  <div class="settings-row" :class="{ stacked }">
     <div class="stack gap-1 min-w-0">
       <label v-if="forId" :for="forId" class="text-base font-medium">{{ label }}</label>
       <span v-else class="text-base font-medium">{{ label }}</span>
@@ -16,10 +43,10 @@
         {{ description }}
       </p>
     </div>
-    <div class="stack gap-2 min-w-0 [&_.ant-select]:max-w-full sm:items-end" :class="stacked ? 'items-start' : 'items-end'">
+    <div class="settings-control">
       <slot />
     </div>
-    <div v-if="$slots.feedback" class="settings-feedback-slot col-span-full min-w-0">
+    <div v-if="$slots.feedback" class="settings-feedback-slot">
       <slot name="feedback" />
     </div>
   </div>

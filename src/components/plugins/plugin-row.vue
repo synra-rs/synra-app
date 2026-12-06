@@ -1,21 +1,93 @@
+<style scoped>
+.plugin-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-items: stretch;
+  padding-inline: 0.875rem;
+}
+
+.plugin-row-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.plugin-link {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  gap: 0.75rem;
+  border-radius: var(--synra-radius-control);
+  padding: 0.25rem;
+  margin-inline-start: -0.25rem;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.plugin-link:hover {
+  background: var(--synra-raised, var(--synra-screen));
+}
+
+.plugin-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: var(--synra-radius-control);
+  background: var(--synra-raised, var(--synra-screen));
+  color: var(--synra-primary-ink);
+  font-size: 1.25rem;
+}
+
+.plugin-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+
+@media (max-width: 42rem) {
+  .plugin-row-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plugin-row-actions {
+    padding-inline-start: 3.25rem;
+  }
+}
+</style>
+
 <template>
-  <article class="px-3 py-2 stack gap-1 min-w-0 sm:px-4" :data-plugin="plugin.pluginId">
-    <div class="row-between gap-2 min-w-0" :class="{ 'flex-wrap sm:flex-nowrap': showPrimaryAction }">
-      <button type="button" class="synra-choice text-ink p-0 text-start focusable border-0 rounded-control bg-transparent flex-1 min-h-11 min-w-0" :class="{ 'basis-full sm:basis-0': showPrimaryAction }" aria-haspopup="dialog" @click="$emit('details')">
-        <span class="text-base font-medium block break-words">{{ plugin.title }}</span>
-        <span class="text-sm text-ink-dim block truncate">{{ messages.plugins.states[plugin.state as keyof typeof messages.plugins.states] ?? plugin.state }}<template v-if="summary"> · {{ summary }}</template></span>
+  <li class="plugin-row synra-row" :data-plugin="plugin.pluginId">
+    <div class="plugin-row-main">
+      <button type="button" class="plugin-link border-0 bg-transparent" aria-haspopup="dialog" @click="$emit('details')">
+        <span class="plugin-icon" aria-hidden="true">
+          <span :class="plugin.hasUi ? 'i-carbon-application' : 'i-carbon-cube'" />
+        </span>
+        <span class="stack gap-1 min-w-0">
+          <span class="text-base font-semibold block break-words">{{ plugin.title }}</span>
+          <span class="plugin-status">
+            <span class="synra-pill" :data-tone="stateTone">{{ messages.plugins.states[plugin.state as keyof typeof messages.plugins.states] ?? plugin.state }}</span>
+            <span v-if="summary" class="text-sm text-ink-dim break-words">{{ summary }}</span>
+          </span>
+        </span>
       </button>
-      <div class="row shrink-0 gap-2 justify-end" :class="{ 'w-full sm:w-auto': showPrimaryAction }">
-        <AButton v-if="awaitingConsent" size="small" class="touch-row-action" :disabled="busy" @click="$emit('details', 'permissions')">
+      <div class="plugin-row-actions row flex-wrap gap-2 justify-end">
+        <button v-if="awaitingConsent" type="button" class="synra-button" :disabled="busy" @click="$emit('details', 'permissions')">
           {{ messages.plugins.workflow.installConsentTitle }}
-        </AButton>
-        <AButton v-else-if="plugin.state === 'faulted'" size="small" class="touch-row-action" :disabled="busy" @click="library.retry(plugin)">
+        </button>
+        <button v-else-if="plugin.state === 'faulted'" type="button" class="synra-button" :disabled="busy" @click="library.retry(plugin)">
           {{ messages.plugins.retry }}
-        </AButton>
-        <AButton v-else-if="canOpen" size="small" class="touch-row-action" :disabled="busy" :aria-label="messages.plugins.openLabel(plugin.title)" @click="library.open(plugin)">
+        </button>
+        <button v-else-if="canOpen" type="button" class="synra-button" :disabled="busy" :aria-label="messages.plugins.openLabel(plugin.title)" @click="library.open(plugin)">
           {{ messages.plugins.openAction }}
-        </AButton>
-        <span v-if="!awaitingConsent && plugin.state !== 'faulted'" :class="plugin.enabled ? 'hidden sm:inline-flex' : 'inline-flex'">
+        </button>
+        <span v-if="!awaitingConsent && plugin.state !== 'faulted'" class="inline-flex">
           <PluginEnableSwitch :plugin="plugin" :library="library" />
         </span>
         <PluginActionMenu compact :plugin="plugin" :disabled="busy" @action="action => $emit('action', action)" />
@@ -28,14 +100,13 @@
       {{ messages.plugins.publishers.untrusted }}
     </p>
     <ErrorNotice v-if="library.errors[plugin.pluginId]" :code="library.errors[plugin.pluginId]!.code" :detail="library.errors[plugin.pluginId]!.detail" :actions="library.errors[plugin.pluginId]!.actions" />
-  </article>
+  </li>
 </template>
 
 <script setup lang="ts">
 import type { PluginSnapshot } from '@synra/protocol'
 import type { PluginLibrary } from '../../features/plugins/library'
 import type { PluginMenuAction } from '../../features/plugins/menu'
-import { Button as AButton } from 'ant-design-vue'
 import { computed } from 'vue'
 import ErrorNotice from '../../components/ErrorNotice.vue'
 import { canOpenPlugin } from '../../features/plugins/availability'
@@ -48,7 +119,14 @@ defineEmits<{ details: [tab?: 'permissions'], action: [action: PluginMenuAction]
 const busy = computed(() => props.library.operations.busy.has(props.plugin.pluginId))
 const awaitingConsent = computed(() => props.plugin.state === 'awaiting_consent')
 const canOpen = computed(() => canOpenPlugin(props.plugin))
-const showPrimaryAction = computed(() => awaitingConsent.value || props.plugin.state === 'faulted' || canOpen.value)
+const stateTone = computed(() => {
+  switch (props.plugin.state) {
+    case 'active': return 'success'
+    case 'faulted': return 'error'
+    case 'awaiting_consent': return 'warning'
+    default: return 'neutral'
+  }
+})
 const summary = computed(() => props.plugin.stateReason || (props.plugin.health && props.plugin.health.health !== 'good'
   ? messages.plugins.healthLabel(props.plugin.health.health)
   : props.plugin.description))

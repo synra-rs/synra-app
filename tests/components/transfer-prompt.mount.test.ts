@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import type { TransferSnapshot } from '@synra/protocol'
 import { flushPromises, mount } from '@vue/test-utils'
-import { Checkbox as ACheckbox } from 'ant-design-vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -83,14 +82,13 @@ it('shows only offered incoming files with a count and complete request details'
     expect(wrapper.find('dd').exists()).toBe(false)
     await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
     await flushPromises()
-    expect(document.querySelector('.ant-drawer-open')?.textContent).toContain('peer-first')
+    expect(document.querySelector('dialog[open]')?.textContent).toContain('peer-first')
+    expect(wrapper.get('section').isVisible()).toBe(false)
     expect(wrapper.get('section').isVisible()).toBe(false)
     expect(dismissActiveDialog()).toBe(true)
-    await flushPromises()
-    expect(wrapper.get('section').isVisible()).toBe(false)
     await finishDialogExit(wrapper)
     expect(wrapper.get('section').isVisible()).toBe(true)
-    expect(wrapper.findComponent(ACheckbox).props('checked')).toBe(false)
+    expect(wrapper.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(false)
     expect(call).not.toHaveBeenCalled()
   }
   finally { wrapper.unmount() }
@@ -100,7 +98,7 @@ it.each([true, false])('submits one %s answer and remembers only an explicit acc
   offer(transfer('first'))
   const wrapper = mountPrompt()
   try {
-    await wrapper.findComponent(ACheckbox).vm.$emit('update:checked', true)
+    await wrapper.get('input[type="checkbox"]').setValue(true)
     const label = accept ? messages.transfers.prompt.accept : messages.transfers.prompt.reject
     const button = wrapper.findAll('button').find(node => node.text() === label)!
     await button.trigger('click')
@@ -128,12 +126,12 @@ it('keeps a refused request and its choice visible without retrying a different 
   offer(transfer('first'))
   const wrapper = mountPrompt()
   try {
-    await wrapper.findComponent(ACheckbox).vm.$emit('update:checked', true)
+    await wrapper.get('input[type="checkbox"]').setValue(true)
     await wrapper.findAll('button').find(node => node.text() === messages.transfers.prompt.accept)!.trigger('click')
     await flushPromises()
     expect(wrapper.findComponent(ErrorNotice).props('code')).toBe('timeout')
     expect(wrapper.findComponent(ErrorNotice).props('actions')).toEqual([])
-    expect(wrapper.findComponent(ACheckbox).props('checked')).toBe(true)
+    expect(wrapper.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(true)
     expect(wrapper.text()).toContain('first.txt')
     expect(wrapper.text()).not.toContain(messages.transfers.prompt.answered)
     await wrapper.findAll('button').find(node => node.text() === messages.transfers.prompt.reject)!.trigger('click')
@@ -151,7 +149,7 @@ it('clears authorization and a late failure when the queue advances while replyi
   offer(transfer('first'), transfer('second'))
   const wrapper = mountPrompt()
   try {
-    await wrapper.findComponent(ACheckbox).vm.$emit('update:checked', true)
+    await wrapper.get('input[type="checkbox"]').setValue(true)
     const accept = wrapper.findAll('button').find(node => node.text() === messages.transfers.prompt.accept)!
     accept.element.focus()
     await accept.trigger('click')
@@ -163,7 +161,7 @@ it('clears authorization and a late failure when the queue advances while replyi
     })
     await flushPromises()
     expect(wrapper.text()).toContain('second.txt')
-    expect(wrapper.findComponent(ACheckbox).props('checked')).toBe(false)
+    expect(wrapper.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(false)
     expect(document.activeElement).toBe(wrapper.element)
     finish({
       ok: false,

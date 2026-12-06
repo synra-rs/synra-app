@@ -37,8 +37,8 @@ describe('settings language preferences', () => {
     const wrapper = await mountPage()
     try {
       await flushPromises()
-      const select = wrapper.findAllComponents({ name: 'ASelect' }).find(value => value.attributes('data-testid') === 'language-preference')!
-      await select.vm.$emit('change', 'zh-CN')
+      const select = wrapper.get<HTMLSelectElement>('[data-testid="language-preference"]')
+      await select.setValue('zh-CN')
       await flushPromises()
       expect(mocks.call).toHaveBeenCalledWith('config_set', {
         patch: {
@@ -46,10 +46,10 @@ describe('settings language preferences', () => {
         }
       })
       expect(wrapper.get('h1').text()).toBe('设置')
-      expect(select.props('value')).toBe('zh-CN')
+      expect(select.element.value).toBe('zh-CN')
       await openCategory(wrapper, 'plugins')
-      const policy = wrapper.findAllComponents({ name: 'ASelect' }).find(value => value.attributes('data-testid') === 'plugin-update-policy')!
-      expect(policy.props('options')).toContainEqual({ value: 'never', label: '手动检查' })
+      const policy = wrapper.get<HTMLSelectElement>('[data-testid="plugin-update-policy"]')
+      expect(policy.get('option[value="never"]').text()).toBe('手动检查')
     }
     finally {
       wrapper.unmount()
@@ -74,10 +74,11 @@ describe('settings language preferences', () => {
     const wrapper = await mountPage()
     try {
       await flushPromises()
-      const select = wrapper.findAllComponents({ name: 'ASelect' }).find(value => value.attributes('data-testid') === 'language-preference')!
-      await select.vm.$emit('change', 'zh-CN')
+      const select = wrapper.get<HTMLSelectElement>('[data-testid="language-preference"]')
+      await select.setValue('zh-CN')
       await flushPromises()
       expect(localePreference.value).toBe('en')
+      expect(select.element.value).toBe('en')
       expect(wrapper.get('h1').text()).toBe('Settings')
       expect(wrapper.text()).toContain(messages.errors.capability_denied)
     }

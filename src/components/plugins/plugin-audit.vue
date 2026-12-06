@@ -30,12 +30,12 @@
       {{ messages.plugins.audit.empty }}
     </p>
     <div v-if="rows?.length" class="row flex-wrap gap-2">
-      <AButton v-if="!done" size="small" :loading="busy === 'more'" :disabled="busy !== undefined || confirming" @click="loadMore">
+      <button v-if="!done" type="button" class="synra-button" :aria-busy="busy === 'more'" :disabled="(busy !== undefined || confirming) || (busy === 'more')" @click="loadMore">
         {{ messages.plugins.audit.more }}
-      </AButton>
-      <AButton ref="clearButton" size="small" danger :disabled="busy !== undefined || confirming" @click="askClear">
+      </button>
+      <button ref="clearButton" type="button" data-variant="danger" class="synra-button" :disabled="busy !== undefined || confirming" @click="askClear">
         {{ messages.plugins.audit.clear }}
-      </AButton>
+      </button>
     </div>
     <AppDialog :open="confirmVisible" :title="messages.plugins.audit.clear" :closable="!clearing" :mask-closable="!clearing" :keyboard="!clearing" @cancel="cancelClear">
       <p class="text-sm m-0">
@@ -43,19 +43,18 @@
       </p>
       <ErrorNotice v-if="error" :code="error.code" :actions="error.actions" @retry="retryAudit" />
       <template #footer="{ isDrawer }">
-        <AButton v-if="!isDrawer" ref="cancelButton" size="small" :disabled="clearing" @click="cancelClear">
+        <button v-if="!isDrawer" ref="cancelButton" type="button" class="synra-button" :disabled="clearing" @click="cancelClear">
           {{ messages.plugins.audit.cancel }}
-        </AButton>
-        <AButton size="small" danger :loading="clearing" @click="confirmClear">
+        </button>
+        <button type="button" data-variant="danger" class="synra-button" :aria-busy="clearing" :disabled="clearing" @click="confirmClear">
           {{ messages.plugins.audit.confirmClear }}
-        </AButton>
+        </button>
       </template>
     </AppDialog>
   </section>
 </template>
 
 <script setup lang="ts">
-import { Button as AButton } from 'ant-design-vue'
 import { nextTick, ref, toRef, watch } from 'vue'
 import { kernel } from '../../app/kernel'
 import { usePluginAudit } from '../../features/plugins/audit-state'
@@ -71,8 +70,8 @@ const { rows, done, error, busy, loading, clearing, setExpanded, loadMore, clear
 const confirming = ref(false)
 const confirmVisible = useDialogVisibility(confirming, 60, cancelClear)
 const summary = ref<HTMLElement>()
-const clearButton = ref<{ $el: HTMLButtonElement }>()
-const cancelButton = ref<{ $el: HTMLButtonElement }>()
+const clearButton = ref<HTMLButtonElement>()
+const cancelButton = ref<HTMLButtonElement>()
 
 watch([
   () => props.active,
@@ -86,7 +85,7 @@ watch(() => props.active, active => void setExpanded(active), { immediate: true 
 async function askClear(): Promise<void> {
   confirming.value = true
   await nextTick()
-  cancelButton.value?.$el.focus()
+  cancelButton.value?.focus()
 }
 
 async function cancelClear(): Promise<void> {
@@ -94,7 +93,7 @@ async function cancelClear(): Promise<void> {
     return
   confirming.value = false
   await nextTick()
-  clearButton.value?.$el.focus()
+  clearButton.value?.focus()
 }
 
 async function confirmClear(): Promise<void> {

@@ -252,7 +252,7 @@ it('closes during a send and shows the result when reopened', async () => {
     await start.trigger('click')
     await flushPromises()
 
-    const modal = wrapper.findComponent({ name: 'AModal' })
+    const modal = wrapper.findComponent({ name: 'AppDialog' })
     expect(busy.get('demo')).toBe('syncRun')
     expect(modal.props('closable')).toBe(true)
     expect(modal.props('maskClosable')).toBe(true)

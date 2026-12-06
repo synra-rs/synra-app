@@ -1,18 +1,21 @@
 <template>
   <section class="stack gap-4" :aria-label="messages.plugins.workflow.permissions">
-    <h3 class="text-base font-medium m-0">
-      {{ messages.plugins.workflow.permissions }}
-    </h3>
-    <p v-if="!capabilities.length" class="text-base text-ink-dim m-0">
+    <p v-if="!capabilities.length" class="synra-empty m-0">
       {{ messages.plugins.preview.none }}
     </p>
-    <div v-for="capability in capabilities" :key="capability" class="py-3 border-b border-line row-between gap-3 items-start">
-      <span class="stack gap-1 min-w-0">
-        <span class="text-base">{{ capabilityPurpose(capability) }}</span>
-        <code class="text-sm text-ink-dim break-all">{{ capability }}</code>
-      </span>
-      <span class="text-sm text-ink-dim shrink-0">{{ plugin.granted.includes(capability) ? messages.plugins.workflow.allowed : messages.plugins.workflow.denied }}</span>
-    </div>
+    <ul v-else class="synra-list m-0 px-3 py-0 list-none border border-line rounded-surface bg-surface">
+      <li v-for="capability in capabilities" :key="capability" class="synra-row row-between flex-wrap gap-2 items-start">
+        <span class="stack gap-1 min-w-0">
+          <span class="text-base">{{ capabilityPurpose(capability) }}</span>
+          <code class="text-sm text-ink-dim select-text break-all">{{ capability }}</code>
+        </span>
+        <span v-if="plugin.granted.includes(capability)" data-tone="success" class="synra-pill">
+          <span class="i-carbon-checkmark" aria-hidden="true" />
+          {{ messages.plugins.workflow.allowed }}
+        </span>
+        <span v-else class="synra-pill">{{ messages.plugins.workflow.denied }}</span>
+      </li>
+    </ul>
   </section>
 </template>
 

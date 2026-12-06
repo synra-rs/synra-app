@@ -157,14 +157,14 @@ export function useDiagnostics(panel: Ref<DiagnosticPanel | undefined>, panelVis
     return messages.settings.diagnostics.probesSummary(count('ok'), count('warn'), count('fail'))
   })
   const visibleProbes = computed(() => (probeReport.value?.results ?? []).filter(result => !onlyProblems.value || result.status !== 'ok'))
-  function probeColor(status: string): string {
+  function probeTone(status: string): 'success' | 'warning' | 'error' | 'neutral' {
     return status === 'ok'
-      ? 'green'
+      ? 'success'
       : status === 'warn'
-        ? 'orange'
+        ? 'warning'
         : status === 'fail'
-          ? 'red'
-          : 'default'
+          ? 'error'
+          : 'neutral'
   }
   async function runProbes(): Promise<void> {
     if (probing.value)
@@ -258,7 +258,7 @@ export function useDiagnostics(panel: Ref<DiagnosticPanel | undefined>, panelVis
     onlyProblems,
     probesSummary,
     visibleProbes,
-    probeColor,
+    probeTone,
     runProbes,
     logLines,
     logAsked,

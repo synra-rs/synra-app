@@ -1,84 +1,55 @@
 <style scoped>
 .notice-host {
   position: fixed;
-  /* Stay above page content but below modal and drawer portals. */
-  z-index: 900;
-  top: max(0.75rem, env(safe-area-inset-top));
-  right: max(0.75rem, env(safe-area-inset-right));
-  left: max(0.75rem, env(safe-area-inset-left));
-  display: flex;
-  max-height: min(50vh, 28rem);
-  flex-direction: column;
-  gap: 0.5rem;
-  align-items: center;
+  z-index: 20;
+  inset-block-start: max(0.75rem, env(safe-area-inset-top));
+  inset-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
+  display: grid;
+  justify-items: end;
+  gap: 0.4rem;
+  max-height: 40dvh;
   overflow: auto;
   pointer-events: none;
 }
 
-.notice-card,
-.notice-offline,
-.notice-overflow {
-  width: min(100%, 48rem);
+.notice-host:empty {
+  display: none;
+}
+
+.notice-card {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.65rem;
+  width: min(100%, 26rem);
   pointer-events: auto;
-  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 12%);
-}
-
-.notice-offline {
-  padding: 0.75rem 1rem;
-  color: var(--synra-ink, #1f2937);
-  background: var(--synra-raised, #fff);
-  border: 1px solid var(--synra-line, #d5dbe5);
-  border-radius: var(--synra-radius-surface, 0.75rem);
-}
-
-.notice-offline-title {
-  font-weight: 600;
-}
-
-.notice-offline-detail {
-  color: var(--synra-ink-dim, #64748b);
-}
-
-.notice-overflow {
-  padding: 0.45rem 0.75rem;
-  color: var(--synra-ink-dim, #64748b);
-  background: var(--synra-raised, #fff);
-  border: 1px solid var(--synra-line, #d5dbe5);
-  border-radius: var(--synra-radius-control, 0.5rem);
-  font-size: 0.8125rem;
-  text-align: center;
+  box-shadow: 0 0.35rem 1.5rem rgb(0 0 0 / 12%);
 }
 </style>
 
 <template>
+  <div v-if="online === false" class="synra-feedback mb-4" data-tone="warning" role="status">
+    <strong>{{ messages.app.offline }}</strong>
+    <span> {{ messages.app.offlineDetail }}</span>
+  </div>
   <Teleport to="body">
     <div class="notice-host" aria-live="polite">
-      <div v-if="online === false" class="notice-offline" role="alert">
-        <span class="notice-offline-title">{{ messages.app.offline }}</span>
-        <span class="notice-offline-detail"> {{ messages.app.offlineDetail }}</span>
+      <div v-if="hint" class="notice-card synra-feedback" role="status">
+        {{ hint }}
       </div>
-      <!--
-        The kernel's page-less notice is a top layer rather than page content. A received file is news for whoever is
-        looking at the screen, not for one page, and the notice must not push the current page down when it arrives.
-      -->
-      <AAlert
-        v-for="item in notices.items"
-        :key="item.id"
-        :type="alertType(item)"
-        show-icon
-        closable
-        :message="headline(item)"
-        :description="detail(item)"
-        class="notice-card"
-        @close="notices.dismiss(item.id)"
-      >
-        <template v-if="showAction(item)" #action>
-          <AButton size="small" @click="review(item)">
+      <article v-for="item in notices.items" :key="item.id" class="notice-card synra-feedback" :data-tone="alertType(item)">
+        <div class="stack gap-1 min-w-0">
+          <strong>{{ headline(item) }}</strong>
+          <span v-if="detail(item)" class="break-words">{{ detail(item) }}</span>
+          <button v-if="showAction(item)" type="button" class="synra-button self-start" @click="review(item)">
             {{ messages.notices.review }}
-          </AButton>
-        </template>
-      </AAlert>
-      <div v-if="notices.dropped > 0" class="notice-overflow" role="status">
+          </button>
+        </div>
+        <button type="button" class="synra-button self-start" data-variant="quiet" :aria-label="messages.window.close" @click="notices.dismiss(item.id)">
+          <span class="i-carbon-close" aria-hidden="true" />
+        </button>
+      </article>
+      <div v-if="notices.dropped > 0" class="notice-card synra-feedback" role="status">
         {{ messages.notices.more(notices.dropped) }}
       </div>
     </div>
@@ -86,27 +57,13 @@
 </template>
 
 <script setup lang="ts">
-/**
- * Draws a bounded stack of page-less `notice` events.
- *
- * # Why the message is a key and not a sentence
- *
- * The kernel sends `message` plus `params`, not English. The sentence is this side's, keyed by that word — the same rule the
- * error surface follows, and the reason a notice can be translated without touching the kernel.
- *
- * # Why an unknown key still shows something
- *
- * Because a kernel newer than the window may send a notice this build has never heard of. Printing the key would put an
- * engine word on screen (R34); showing nothing would make the event look lost. A generic sentence is the honest middle.
- */
 import type { Notice } from '../stores/notices'
-import { Alert as AAlert, Button as AButton } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
 
 import { messages } from '../messages'
 import { useNoticesStore } from '../stores/notices'
 
-const { online } = defineProps<{ online?: boolean }>()
+defineProps<{ online?: boolean, hint?: string }>()
 const notices = useNoticesStore()
 const router = useRouter()
 

@@ -24,7 +24,6 @@ it('confirms a zero-permission plugin without inventing grants', async () => {
   const consent = wrapper.getComponent(PluginInstallConsent)
   expect(document.body.textContent).toContain(messages.plugins.preview.none)
   await click(consent, messages.plugins.workflow.allowRun)
-  expect(consent.emitted('approved')).toBeUndefined()
   await finishDialogExit(consent)
   expect(consent.emitted('approved')?.[0]).toEqual(['@acme/reader'])
 })

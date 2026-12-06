@@ -7,15 +7,15 @@
       {{ publisher.id }} · {{ publisher.fingerprint }}
     </p>
     <div class="row flex-wrap gap-2">
-      <AButton size="small" :disabled="busy" @click="emit('decide', 'trusted')">
+      <button type="button" class="synra-button" :disabled="busy" @click="emit('decide', 'trusted')">
         {{ messages.plugins.publisherPrompt.trust }}
-      </AButton>
-      <AButton size="small" :disabled="busy" @click="emit('decide', 'revoked')">
+      </button>
+      <button type="button" class="synra-button" :disabled="busy" @click="emit('decide', 'revoked')">
         {{ messages.plugins.publisherPrompt.revoke }}
-      </AButton>
-      <AButton type="text" size="small" @click="emit('dismiss')">
+      </button>
+      <button type="button" data-variant="quiet" class="synra-button" @click="emit('dismiss')">
         {{ messages.plugins.publisherPrompt.later }}
-      </AButton>
+      </button>
     </div>
     <ErrorNotice v-if="error" :code="error.code" :actions="error.actions" />
   </div>
@@ -23,7 +23,6 @@
 
 <script setup lang="ts">
 import type { Failure } from '../../features/plugins/actions'
-import { Button as AButton } from 'ant-design-vue'
 import { messages } from '../../messages'
 import ErrorNotice from '../ErrorNotice.vue'
 

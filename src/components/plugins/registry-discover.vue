@@ -1,67 +1,69 @@
 <template>
   <section class="stack gap-4 min-w-0" :aria-label="messages.plugins.catalog.title">
     <div class="stack gap-2 sm:flex-row sm:items-center">
-      <div class="row flex-1 gap-2 min-w-0">
-        <AInput ref="searchField" v-model:value="text" class="flex-1 min-w-0" :aria-label="messages.plugins.catalog.placeholder" :placeholder="messages.plugins.catalog.placeholder" allow-clear @press-enter="submit">
-          <template #prefix>
-            <span class="i-carbon-search text-ink-dim" aria-hidden="true" />
-          </template>
-        </AInput>
-        <AButton type="primary" :loading="searching" :disabled="!text.trim() || busy || registryMissing" @click="search">
+      <form class="row flex-1 gap-2 min-w-0" role="search" @submit.prevent="submit">
+        <input ref="searchField" v-model="text" type="search" class="synra-input flex-1 min-w-0" :aria-label="messages.plugins.catalog.placeholder" :placeholder="messages.plugins.catalog.placeholder" @keydown.enter="submitFromKeyboard">
+        <button type="submit" data-variant="primary" class="synra-button" :aria-busy="searching" :disabled="!text.trim() || busy || registryMissing">
           {{ messages.plugins.catalog.action }}
-        </AButton>
-      </div>
-      <ASelect v-if="results.length" v-model:value="sort" :options="sortOptions" :aria-label="messages.plugins.catalog.sort" class="w-36 self-end" :disabled="busy" />
+        </button>
+      </form>
+      <select v-if="results.length" v-model="sort" :aria-label="messages.plugins.catalog.sort" class="synra-input max-w-full self-end" :disabled="busy">
+        <option v-for="option in sortOptions" :key="option.value" :value="option.value">
+          {{ option.label }}
+        </option>
+      </select>
     </div>
-    <div v-if="registryMissing" class="stack gap-2 items-start">
+    <div v-if="registryMissing" class="synra-feedback stack gap-2 items-start">
       <p class="text-base text-ink-dim m-0">
         {{ messages.plugins.workflow.registryMissing }}
       </p>
-      <AButton @click="openRegistrySettings">
+      <button type="button" class="synra-button" @click="openRegistrySettings">
         {{ messages.actions.openSettings }}
-      </AButton>
+      </button>
     </div>
     <div v-else-if="error" class="stack gap-2">
       <p v-if="state === 'searchUnsupported'" class="text-base text-ink-dim m-0">
         {{ messages.plugins.workflow.registrySearchUnsupported }}
       </p>
-      <AButton v-if="state === 'searchUnsupported'" class="self-start" @click="selected = text.trim()">
+      <button v-if="state === 'searchUnsupported'" type="button" class="synra-button self-start" @click="selected = text.trim()">
         {{ messages.plugins.workflow.previewPluginId }}
-      </AButton>
+      </button>
       <ErrorNotice :code="error.code" :detail="error.detail" :actions="error.actions" @retry="retry" />
     </div>
     <p v-if="searching" class="text-base text-ink-dim m-0" role="status">
       {{ messages.plugins.workflow.loading }}
     </p>
-    <div v-if="results.length" class="border border-line rounded-surface bg-surface divide-line divide-y">
-      <article v-for="item in results" :key="item.pluginId" class="px-3 py-3 row-between gap-3 min-w-0 sm:px-4">
+    <ul v-if="results.length" class="synra-list m-0 p-0 list-none">
+      <li v-for="item in results" :key="item.pluginId" class="synra-row row-between flex-wrap gap-3 min-w-0">
         <div class="stack gap-1 min-w-0">
-          <span class="text-base font-medium truncate" :title="item.title">{{ item.title }}</span>
+          <span class="text-base font-semibold break-words">{{ item.title }}</span>
           <span v-if="item.description" class="text-sm text-ink-dim break-words">{{ item.description }}</span>
           <span class="text-sm text-ink-dim break-words">{{ item.publisher }} · {{ item.version }}</span>
           <span class="text-sm text-ink-dim truncate" :title="item.pluginId">{{ item.pluginId }}</span>
         </div>
-        <AButton size="small" class="touch-row-action shrink-0" @click="show(item.pluginId, item.installed)">
+        <button type="button" class="synra-button shrink-0" @click="show(item.pluginId, item.installed)">
           {{ store.plugin(item.pluginId) || item.installed ? messages.plugins.categories.installed : messages.plugins.workflow.details }}
-        </AButton>
-      </article>
+        </button>
+      </li>
+    </ul>
+    <div v-if="searched && !results.length && !error && !busy" class="synra-empty" role="status">
+      <span class="i-carbon-search text-2xl text-ink-dim" aria-hidden="true" />
+      <p class="m-0">
+        {{ messages.plugins.catalog.empty }}
+      </p>
     </div>
-    <p v-if="searched && !results.length && !error && !busy" class="text-base text-ink-dim m-0">
-      {{ messages.plugins.catalog.empty }}
-    </p>
     <p v-else-if="!searched && !busy && !error && !registryMissing" class="text-base text-ink-dim m-0">
       {{ messages.plugins.catalog.idle }}
     </p>
-    <AButton v-if="hasMore" class="self-start" :loading="loadingMore" :disabled="busy" @click="loadMore">
+    <button v-if="hasMore" type="button" class="synra-button self-start" :aria-busy="loadingMore" :disabled="(busy) || (loadingMore)" @click="loadMore">
       {{ messages.plugins.catalog.loadMore }}
-    </AButton>
+    </button>
     <RegistryInstallDialog v-if="selected" :key="selected" :plugin-id="selected" @close="selected = ''" @installed="installed" />
   </section>
 </template>
 
 <script setup lang="ts">
 import type { InstallReport } from '@synra/protocol'
-import { Button as AButton, Input as AInput, Select as ASelect } from 'ant-design-vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { kernel } from '../../app/kernel'
@@ -70,6 +72,7 @@ import { useCatalog } from '../../features/plugins/catalog'
 import { messages } from '../../messages'
 import { usePluginsStore } from '../../stores/plugins'
 import { useSettingsStore } from '../../stores/settings'
+import { isComposing } from '../../utils/keyboard'
 import RegistryInstallDialog from './registry-install-dialog.vue'
 
 const emit = defineEmits<{ installed: [report: InstallReport], details: [id: string] }>()
@@ -77,7 +80,7 @@ const route = useRoute()
 const router = useRouter()
 const store = usePluginsStore()
 const settings = useSettingsStore()
-const searchField = ref<{ focus: () => void }>()
+const searchField = ref<HTMLInputElement>()
 defineExpose({
   focusSearch: () => searchField.value?.focus()
 })
@@ -98,8 +101,14 @@ const sortOptions = computed(() => [
   { label: messages.plugins.catalog.byRelevance, value: 'relevance' },
   { label: messages.plugins.catalog.byName, value: 'name' }
 ])
-function submit(event: KeyboardEvent): void {
-  if (!registryMissing.value && !event.isComposing && event.keyCode !== 229)
+function submitFromKeyboard(event: KeyboardEvent): void {
+  if (isComposing(event))
+    return
+  event.preventDefault()
+  submit()
+}
+function submit(): void {
+  if (!registryMissing.value && !busy.value && text.value.trim())
     void search()
 }
 function openRegistrySettings(): void {

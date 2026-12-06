@@ -40,7 +40,7 @@ jobs:
         with:
           path: synra-rust-app
 
-      - name: Check out the type library
+      - name: Check out Synra JS
         uses: actions/checkout@v7
         with:
           repository: synra-rs/synra-js
@@ -69,6 +69,12 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: synra-rust-app/pnpm-lock.yaml
+
+      - name: Build the shared theme
+        working-directory: synra-js
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @synra/theme build
 
       - name: Install
         run: pnpm install --frozen-lockfile

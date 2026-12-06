@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
-import { Input, Modal } from 'ant-design-vue'
 import { describe, expect, it } from 'vitest'
+import AppDialog from '@/components/AppDialog.vue'
 import { answer, click, LocalInstallDialog, messages, mocks, mountPage, PairingPrompt, usePairingStore } from './workflow.testkit'
 
 const peer = {
@@ -69,7 +69,7 @@ describe('pairing presentation', () => {
     const { wrapper: page } = await mountPage()
     await click(page, messages.plugins.workflow.localInstall)
     const editor = page.getComponent(LocalInstallDialog)
-    await editor.getComponent(Input).get('input').setValue('D:/chosen/source.synra')
+    await new DOMWrapper(document.body).get<HTMLInputElement>('dialog[open] input').setValue('D:/chosen/source.synra')
     const prompt = mount(PairingPrompt, { attachTo: document.body })
     try {
       const pairing = usePairingStore()
@@ -78,12 +78,12 @@ describe('pairing presentation', () => {
         payload: { phase: 'asked', ask: peer }
       })
       await flushPromises()
-      expect(editor.getComponent(Modal).props('open')).toBe(false)
-      expect(prompt.getComponent(Modal).props('open')).toBe(true)
+      expect(editor.getComponent(AppDialog).props('open')).toBe(false)
+      expect(prompt.getComponent(AppDialog).props('open')).toBe(true)
       await click(prompt, messages.devices.pairingRefuse)
       await click(prompt, messages.devices.pairingClose)
-      expect(editor.getComponent(Modal).props('open')).toBe(true)
-      expect(editor.getComponent(Input).get('input').element.value).toBe('D:/chosen/source.synra')
+      expect(editor.getComponent(AppDialog).props('open')).toBe(true)
+      expect(new DOMWrapper(document.body).get<HTMLInputElement>('dialog[open] input').element.value).toBe('D:/chosen/source.synra')
     }
     finally { prompt.unmount() }
   })

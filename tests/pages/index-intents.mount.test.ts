@@ -148,9 +148,9 @@ describe('home page intent decisions and details', () => {
     try {
       await flushPromises()
       const label = (messages.home.received.states as Record<string, string>)[state]
-      const tag = wrapper.findAllComponents({ name: 'ATag' }).find(candidate => candidate.text() === label)
+      const tag = wrapper.findAll('.synra-pill').find(candidate => candidate.text() === label)
       expect(tag, `no tag for ${state}`).toBeDefined()
-      expect(tag?.props('color')).toBe(colour)
+      expect(tag?.attributes('data-tone')).toBe(colour)
     }
     finally {
       wrapper.unmount()
@@ -178,12 +178,12 @@ describe('home page intent decisions and details', () => {
     try {
       await flushPromises()
       const trigger = wrapper.get('button[aria-haspopup="dialog"]')
-      const row = wrapper.get('.ant-list-item').text()
+      const row = wrapper.get('.synra-row').text()
       expect(trigger.classes()).toContain('touch-row-action')
       await trigger.trigger('click')
       await flushPromises()
-      expect(wrapper.get('.ant-list-item').text()).toBe(row)
-      const details = document.querySelector('.ant-drawer-right.ant-drawer-open')
+      expect(wrapper.get('.synra-row').text()).toBe(row)
+      const details = document.querySelector('dialog.app-dialog--right[open]')
       expect(details?.getAttribute('aria-label')).toBe(messages.home.received.detailsTitle)
       expect(details?.textContent).toContain('t1')
     }

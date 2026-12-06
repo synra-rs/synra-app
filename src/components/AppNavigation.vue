@@ -1,58 +1,177 @@
+<style scoped>
+.app-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 1.125rem 0.85rem;
+  overflow: auto;
+  border-inline-end: 1px solid var(--synra-line);
+  background: var(--synra-surface);
+  user-select: none;
+}
+
+.app-navigation__brand,
+.app-navigation__device {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0.6rem;
+  min-width: 0;
+}
+
+.app-navigation__brand {
+  font-size: 1.1rem;
+  letter-spacing: -0.025em;
+}
+
+.app-navigation__mark,
+.app-navigation__device-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--synra-primary-ink);
+  font-size: 1.375rem;
+}
+
+.app-navigation__search {
+  justify-content: start;
+}
+
+.app-navigation__links {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.app-navigation__links li {
+  min-width: 0;
+}
+
+.app-navigation__links a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--synra-radius-control);
+  color: var(--synra-ink-dim);
+  font-weight: 560;
+  line-height: 1.2;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.app-navigation__links a > [aria-hidden='true'] {
+  flex: none;
+  font-size: 1.125rem;
+}
+
+.app-navigation__links a:hover {
+  background: var(--synra-raised);
+  color: var(--synra-ink);
+}
+
+.app-navigation__links a[aria-current='page'] {
+  background: var(--synra-selection);
+  color: var(--synra-primary-ink);
+  font-weight: 700;
+}
+
+.app-navigation__links a[aria-current='page']::before {
+  position: absolute;
+  inset: 0.65rem auto 0.65rem 0;
+  width: 0.18rem;
+  border-radius: var(--synra-radius-pill);
+  background: currentColor;
+  content: '';
+}
+
+.app-navigation__device {
+  margin-block-start: auto;
+  border-block-start: 1px solid var(--synra-line);
+  padding-block: 0.95rem 0.3rem;
+}
+
+.app-navigation--rail :is(.app-navigation__brand, .app-navigation__search, .app-navigation__device, a) {
+  justify-content: center;
+}
+
+.app-navigation--bottom {
+  padding: 0.35rem 0.4rem max(0.35rem, env(safe-area-inset-bottom));
+  border: 0;
+  border-block-start: 1px solid var(--synra-line);
+}
+
+.app-navigation--bottom .app-navigation__links {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.app-navigation--bottom a {
+  height: 100%;
+  min-height: 3rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.15rem;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.app-navigation--bottom a[aria-current='page']::before {
+  inset: 0 auto auto calc(50% - 0.375rem);
+  width: 0.75rem;
+  height: 0.15rem;
+}
+
+@media (any-pointer: coarse) {
+  .app-navigation__links a {
+    min-height: 2.75rem;
+  }
+}
+</style>
+
 <template>
-  <nav v-if="bottom" :aria-label="messages.app.navigation" class="mobile-tabbar border-t border-line flex">
-    <button v-for="page in PAGES" :key="page.path" type="button" class="text-sm text-ink-dim focusable border-0 bg-transparent row flex-1 flex-col gap-0.5 min-h-14 justify-center relative hover:text-ink" :class="{ 'text-primary-ink': route.path === page.path }" :aria-current="route.path === page.path ? 'page' : undefined" @click="navigateTab(page.path)">
-      <span class="rounded-pill bg-transparent h-0.5 inset-x-4 bottom-1 absolute" :class="{ 'bg-primary': route.path === page.path }" aria-hidden="true" />
-      <span :class="page.icon" class="text-lg" aria-hidden="true" />
-      <span>{{ page.label }}</span>
-    </button>
-  </nav>
-  <aside v-else class="px-2 py-3 border-e border-line bg-glass flex flex-col min-h-0 min-w-0 overflow-hidden">
-    <div class="px-1 pb-2 flex shrink-0" :class="{ 'justify-center': rail }">
-      <SearchEntryButton :show-label="!rail" />
+  <nav :aria-label="messages.app.navigation" class="app-navigation" :class="{ 'app-navigation--bottom': bottom, 'app-navigation--rail': rail }">
+    <div v-if="!bottom" class="app-navigation__brand">
+      <span class="i-carbon-connect app-navigation__mark" aria-hidden="true" />
+      <strong v-if="!rail">{{ messages.app.name }}</strong>
     </div>
-    <AMenu :aria-label="messages.app.navigation" class="overscroll-contain flex-1 min-h-0 overflow-y-auto [&_.ant-menu-item:focus-visible]:ring-2 [&_.ant-menu-item:focus-visible]:ring-primary-ink [&_.ant-menu-item:focus-visible]:ring-offset-2 [&_.ant-menu-item:focus-visible]:ring-offset-screen" mode="inline" :inline-collapsed="rail" :selected-keys="[route.path]" @click="navigate">
-      <AMenuItem v-for="page in PAGES" :key="page.path" :title="page.label">
-        <template #icon>
+    <SearchEntryButton v-if="!bottom" :show-label="!rail" class="app-navigation__search" />
+    <ul class="app-navigation__links">
+      <li v-for="page in PAGES" :key="page.path">
+        <RouterLink :to="page.path" replace :title="rail ? page.label : undefined" :aria-label="page.label">
           <span :class="page.icon" aria-hidden="true" />
-        </template>
-        {{ page.label }}
-      </AMenuItem>
-    </AMenu>
-    <div class="mt-auto pt-3 border-t border-line flex shrink-0 flex-col gap-2 min-w-0" :class="rail ? 'items-center' : 'px-2'">
-      <template v-if="devices.identity">
-        <div class="row gap-2">
-          <AAvatar :size="28" class="text-primary bg-raised shrink-0" :aria-label="devices.identity.displayName" :title="devices.identity.displayName">
-            <span class="i-carbon-laptop" aria-hidden="true" />
-          </AAvatar>
-          <span v-if="!rail" class="flex flex-col min-w-0">
-            <span class="text-base font-medium truncate">{{ devices.identity.displayName }}</span>
-            <span class="text-sm text-ink-dim truncate">{{ devices.identity.platform }}</span>
-          </span>
+          <span v-if="!rail">{{ page.label }}</span>
+        </RouterLink>
+      </li>
+    </ul>
+    <div v-if="!bottom && devices.identity" class="app-navigation__device" :title="rail ? devices.identity.displayName : undefined" :aria-label="rail ? devices.identity.displayName : undefined" :role="rail ? 'img' : undefined">
+      <span class="i-carbon-laptop app-navigation__device-icon" aria-hidden="true" />
+      <div v-if="!rail" class="min-w-0">
+        <div class="font-semibold truncate">
+          {{ devices.identity.displayName }}
         </div>
-        <span v-if="!rail" class="text-sm text-ink-dim font-mono truncate">v{{ devices.identity.kernelVersion }}</span>
-      </template>
-      <ASkeleton v-else :title="false" :paragraph="{ rows: rail ? 1 : 2 }" />
+        <div class="text-sm text-ink-dim truncate">
+          {{ devices.identity.platform }}
+        </div>
+      </div>
     </div>
-  </aside>
+  </nav>
 </template>
 
 <script setup lang="ts">
-import { Avatar as AAvatar, Menu as AMenu, MenuItem as AMenuItem, Skeleton as ASkeleton } from 'ant-design-vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { PAGES } from '../app/router'
 import { messages } from '../messages'
 import { useDevicesStore } from '../stores/devices'
 import SearchEntryButton from './SearchEntryButton.vue'
 
 defineProps<{ rail: boolean, bottom?: boolean }>()
-const route = useRoute()
-const router = useRouter()
 const devices = useDevicesStore()
-
-function navigate(info: { key: string | number }): void {
-  void router.replace(String(info.key))
-}
-function navigateTab(path: string): void {
-  void router.replace({ path, query: {}, hash: '' })
-}
 </script>

@@ -12,11 +12,11 @@ describe('the settings page', () => {
     const wrapper = await mountPage('/settings')
     try {
       await flushPromises()
-      const tabs = wrapper.findAllComponents({ name: 'ATabs' }).find(value => value.attributes('data-testid') === 'settings-category')!
-      expect(tabs.props('activeKey')).toBe('general')
+      const tabs = wrapper.get('[data-testid="settings-category"]')
+      expect(tabs.get<HTMLSelectElement>('.page-tabs__picker select').element.value).toBe('general')
       await testRouter().push('/settings?category=diagnostics')
       await flushPromises()
-      expect(tabs.props('activeKey')).toBe('diagnostics')
+      expect(tabs.get<HTMLSelectElement>('.page-tabs__picker select').element.value).toBe('diagnostics')
     }
     finally {
       wrapper.unmount()
@@ -31,13 +31,11 @@ describe('the settings page', () => {
     try {
       await flushPromises()
       await openDiagnostic(wrapper, messages.settings.diagnostics.export)
-      const debug = wrapper.findAllComponents({ name: 'ACheckbox' })
-        .find(candidate => candidate.text() === messages.settings.diagnostics.debug)
-      expect(debug, 'the debug-log checkbox is missing').toBeDefined()
-      await debug?.vm.$emit('update:checked', true)
+      const debug = diagnosticDrawer().get<HTMLInputElement>('input[aria-describedby="diagnostics-debug-detail"]')
+      await debug.setValue(true)
       await flushPromises()
-      const markup = diagnosticDrawer().html()
-      expect(markup).toContain(`aria-label="${messages.settings.diagnostics.lines}"`)
+      expect(diagnosticDrawer().get('label[for="diagnostics-lines"]').text()).toBe(messages.settings.diagnostics.lines)
+      expect(diagnosticDrawer().get('#diagnostics-lines').attributes('type')).toBe('number')
     }
     finally {
       wrapper.unmount()

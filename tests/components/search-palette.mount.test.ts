@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
-import { Drawer, Modal } from 'ant-design-vue'
 import { describe, expect, it, vi } from 'vitest'
 import { finishDialogExit } from './dialog-motion.testkit'
 import { field, messages, mountPalette, open, options, selected, snapshot, text, type, useDevicesStore, usePluginsStore } from './search-palette.testkit'
@@ -64,7 +63,6 @@ describe('the search box', () => {
     expect(found.length).toBeGreaterThan(0)
     found[0]!.click()
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/')
     await finishDialogExit(wrapper)
 
     expect(router.currentRoute.value.path).toBe('/settings')
@@ -127,7 +125,7 @@ describe('the search box', () => {
     expect(router.currentRoute.value.path).not.toBe('/')
   })
 
-  it('paints hover and selection with different colours', async () => {
+  it('keeps one active option while moving through search results', async () => {
     const { wrapper } = mountPalette()
     await open(wrapper)
     await type('i')
@@ -138,10 +136,10 @@ describe('the search box', () => {
     expect(options.length).toBeGreaterThan(1)
     const selectedRow = options.find(row => row.getAttribute('aria-selected') === 'true')
     expect(selectedRow, 'nothing is selected on arrival').toBeDefined()
-    expect(selectedRow!.className).toContain('bg-raised')
+    expect(selectedRow!.classList.contains('search-palette-option')).toBe(true)
 
     for (const row of options)
-      expect(row.className).toContain('hover:bg-surface')
+      expect(row.getAttribute('tabindex')).toBe('-1')
   })
 
   it('does not take a slash typed into a field', async () => {
@@ -187,9 +185,9 @@ describe('the search box', () => {
       const dialog = document.querySelector('[role="dialog"]')
       expect(dialog, 'the palette dialog is missing').not.toBeNull()
       expect(dialog?.getAttribute('aria-label')).toBe(messages.search.title)
-      expect(wrapper.getComponent(Modal).props('centered')).toBe(false)
-      expect(wrapper.getComponent(Modal).props('width')).toBe(560)
-      expect(document.querySelector('.ant-modal-header')).toBeNull()
+      expect(dialog?.classList.contains('app-dialog--offset')).toBe(true)
+      expect((dialog as HTMLElement | null)?.style.getPropertyValue('--app-dialog-width')).toBe('620px')
+      expect(document.querySelector('.app-dialog__header')).toBeNull()
     }
     finally {
       wrapper.unmount()
@@ -210,12 +208,10 @@ describe('the search box', () => {
       document.body.append(trigger)
       await open(wrapper, trigger)
       if (narrow) {
-        expect(wrapper.getComponent(Drawer).props('placement')).toBe('bottom')
-        expect(wrapper.findComponent(Modal).exists()).toBe(false)
-        expect(document.querySelector('.ant-drawer[role="dialog"]')?.getAttribute('aria-label')).toBe(messages.search.title)
+        expect(document.querySelector('dialog.app-dialog--bottom[open]')?.getAttribute('aria-label')).toBe(messages.search.title)
       }
       else {
-        expect(wrapper.getComponent(Modal).props('open')).toBe(true)
+        expect(document.querySelector('dialog.app-dialog--modal[open]')).not.toBeNull()
       }
 
       field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

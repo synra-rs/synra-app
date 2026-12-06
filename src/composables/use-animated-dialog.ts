@@ -33,7 +33,7 @@ export function useAnimatedDialog(priority: number, onClose: () => void, options
       after()
       return
     }
-    // Keep the request at its current priority until Ant Design finishes the exit.
+    // Keep the request at its current priority until the dialog finishes its exit.
     complete = after
     closing.value = true
   }

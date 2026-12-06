@@ -88,8 +88,12 @@ async function mountPage(path = '/settings') {
   })
 }
 async function openCategory(wrapper: VueWrapper, category: string): Promise<void> {
-  const tabs = wrapper.findAllComponents({ name: 'ATabs' }).find(value => value.attributes('data-testid') === 'settings-category')!
-  await tabs.vm.$emit('change', category)
+  const tabs = wrapper.get('[data-testid="settings-category"]')
+  const label = messages.settings.categories[category as keyof typeof messages.settings.categories]
+  if (tabs.find('select').exists())
+    await tabs.get('select').setValue(category)
+  else
+    await tabs.findAll('[role="tab"]').find(tab => tab.text() === label)?.trigger('click')
   await flushPromises()
 }
 it('names each diagnostics drawer entry', async () => {
@@ -109,7 +113,7 @@ it('names each diagnostics drawer entry', async () => {
   }
 })
 async function openDiagnostic(wrapper: VueWrapper, title: string): Promise<void> {
-  const current = document.querySelector('.ant-drawer-open .ant-drawer-title')?.textContent
+  const current = document.querySelector('.app-dialog[open] .app-dialog__title')?.textContent
   if (current)
     await closeDiagnostic(wrapper, current)
   await openCategory(wrapper, 'diagnostics')
@@ -123,7 +127,7 @@ async function closeDiagnostic(wrapper: VueWrapper, title: string): Promise<void
   await finishDialogExit(wrapper, title)
 }
 function diagnosticDrawer(): DOMWrapper<HTMLElement> {
-  const body = document.querySelector<HTMLElement>('.ant-drawer-open .ant-drawer-body')
+  const body = document.querySelector<HTMLElement>('.app-dialog[open] .app-dialog__body')
   if (!body)
     throw new Error('No active diagnostics drawer')
   return new DOMWrapper(body)

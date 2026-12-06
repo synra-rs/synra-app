@@ -38,16 +38,19 @@
       >
         <BottomSheetHandle :drag="drag" />
         <header class="debug-head">
-          <div class="debug-live" role="status" aria-live="polite">
-            <span class="debug-live-dot" aria-hidden="true">●</span>
-            <span>LIVE</span>
-          </div>
+          <h2 class="text-sm font-semibold m-0">
+            {{ words.title }}
+          </h2>
+          <button type="button" class="debug-action border-0 bg-transparent" :aria-label="messages.window.close" @click="hide">
+            <span class="i-carbon-close" aria-hidden="true" />
+          </button>
         </header>
         <div class="debug-filters" role="toolbar" :aria-label="words.tools">
           <button
             type="button"
             class="debug-filter border-0 bg-transparent"
             :class="{ 'debug-filter-on': filter === 'all' }"
+            :aria-pressed="filter === 'all'"
             @click="filter = 'all'"
           >
             {{ words.all }}
@@ -56,6 +59,7 @@
             type="button"
             class="debug-filter debug-filter-sent border-0 bg-transparent"
             :class="{ 'debug-filter-on': filter === 'sent' }"
+            :aria-pressed="filter === 'sent'"
             @click="filter = 'sent'"
           >
             {{ words.sent }}
@@ -64,18 +68,16 @@
             type="button"
             class="debug-filter debug-filter-received border-0 bg-transparent"
             :class="{ 'debug-filter-on': filter === 'received' }"
+            :aria-pressed="filter === 'received'"
             @click="filter = 'received'"
           >
             {{ words.received }}
           </button>
-          <ASelect
-            v-model:value="peerFilter"
-            class="debug-peer-filter"
-            data-testid="debug-peer-filter"
-            size="small"
-            :aria-label="words.peer"
-            :options="peerOptions"
-          />
+          <select v-model="peerFilter" class="debug-peer-filter" data-testid="debug-peer-filter" :aria-label="words.peer">
+            <option v-for="option in peerOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
           <button ref="searchButton" type="button" class="debug-filter border-0 bg-transparent" :aria-label="words.search" @click="openSearch">
             {{ words.search }}
           </button>
@@ -175,11 +177,11 @@
 </template>
 
 <script setup lang="ts">
-import { Select as ASelect } from 'ant-design-vue'
 import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 import { useAnimatedDialog } from '../composables/use-animated-dialog'
 import { useBottomSheetDrag } from '../composables/use-bottom-sheet-drag'
 import { useWireConsole } from '../debug/use-wire-console'
+import { messages } from '../messages'
 import AppDialog from './AppDialog.vue'
 import BottomSheetHandle from './BottomSheetHandle.vue'
 import '../debug/bubble.css'

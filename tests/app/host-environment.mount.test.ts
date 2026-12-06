@@ -6,18 +6,13 @@ import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '@/App.vue'
 import { IDENTITY } from '@/ipc/fake-kernel-fixtures'
-import { messages } from '@/messages'
 import { useDevicesStore } from '@/stores/devices'
 
 const native = vi.hoisted(() => ({
   call: vi.fn(),
   listenBack: vi.fn(),
   exit: vi.fn(),
-  window: vi.fn(),
-  close: vi.fn(),
-  onResized: vi.fn(),
-  stopResize: vi.fn(),
-  isMaximized: vi.fn()
+  window: vi.fn()
 }))
 vi.mock('@/app/kernel', () => ({
   kernel: { call: native.call }
@@ -137,14 +132,6 @@ async function render(platform: string, nativeShell: boolean) {
 beforeEach(() => {
   vi.resetAllMocks()
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
-  native.isMaximized.mockResolvedValue(false)
-  native.close.mockResolvedValue(undefined)
-  native.onResized.mockResolvedValue(native.stopResize)
-  native.window.mockReturnValue({
-    close: native.close,
-    isMaximized: native.isMaximized,
-    onResized: native.onResized
-  })
 })
 afterEach(() => {
   vi.restoreAllMocks()
@@ -152,7 +139,7 @@ afterEach(() => {
 })
 
 describe('viewport and native host', () => {
-  it('keeps desktop controls on a touch Windows host across layout changes', async () => {
+  it('uses native window controls on a touch Windows host across layout changes', async () => {
     touchNavigator('Windows Touch')
     const viewport = media(80)
     const { wrapper } = await render('windows', true)
@@ -167,8 +154,7 @@ describe('viewport and native host', () => {
       viewport.resize(40)
       await nextTick()
       expect(screen.attributes('data-navigation')).toBe('bottom')
-      await wrapper.get(`button[aria-label="${messages.window.close}"]`).trigger('click')
-      expect(native.close).toHaveBeenCalledOnce()
+      expect(native.window).not.toHaveBeenCalled()
       expect(native.listenBack).not.toHaveBeenCalled()
     }
     finally {
@@ -176,7 +162,6 @@ describe('viewport and native host', () => {
     }
     await flushPromises()
     viewport.expectDisposed()
-    expect(native.stopResize).toHaveBeenCalledOnce()
   })
 
   it('uses the compact layout in mobile browser preview without native actions', async () => {

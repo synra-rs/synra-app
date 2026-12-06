@@ -80,10 +80,10 @@ it.each([true, false])('opens search from both home and settings when wide=%s', 
   })
   try {
     await flushPromises()
-    const entrySelector = `${wide ? 'aside' : 'main header'} [data-testid="search-entry"]`
+    const entrySelector = `${wide ? 'nav' : 'main header'} [data-testid="search-entry"]`
     const entry = wrapper.get(entrySelector)
     expect(entry.attributes('aria-label')).toBe(messages.search.title)
-    expect(entry.classes()).toContain('touch-row-action')
+    expect(entry.attributes('aria-keyshortcuts')).toContain('Control+K')
     await entry.trigger('click')
     await flushPromises()
     const search = document.querySelector('.search-palette [role="combobox"]')!

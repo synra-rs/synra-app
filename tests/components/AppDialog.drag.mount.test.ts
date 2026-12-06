@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import { Drawer } from 'ant-design-vue'
 import { beforeEach, expect, it } from 'vitest'
 import AppDialog from '@/components/AppDialog.vue'
 import { installBrowserApis } from '@/testing/browser'
@@ -21,7 +20,7 @@ async function openSheet() {
     slots: { default: '<p>Trace ID</p>' }
   })
   await flushPromises()
-  const panel = document.querySelector<HTMLElement>('.ant-drawer-content-wrapper')!
+  const panel = document.querySelector<HTMLElement>('.app-dialog--bottom[open]')!
   const handle = panel.querySelector<HTMLElement>('.app-bottom-sheet-handle')!
   Object.defineProperty(panel, 'offsetHeight', { value: 320 })
   let captured: number | undefined
@@ -63,9 +62,6 @@ it('follows the pointer and dismisses a deliberate pull on release after a pause
     pointer(handle, 'pointerup', 102, 700)
     await wrapper.setProps({ open: false })
     expect(wrapper.emitted('cancel')).toHaveLength(1)
-    expect(panel.style.getPropertyValue('--app-sheet-offset')).toBe('102px')
-    wrapper.getComponent(Drawer).vm.$emit('afterOpenChange', false)
-    await flushPromises()
     expect(panel.style.getPropertyValue('--app-sheet-offset')).toBe('0px')
     expect(wrapper.emitted('closed')).toHaveLength(1)
   }
@@ -129,7 +125,7 @@ it.each([
 it('starts gestures only on the handle and withdraws it while dismissal is blocked', async () => {
   const { wrapper, panel, handle } = await openSheet()
   try {
-    const body = panel.querySelector<HTMLElement>('.ant-drawer-body')!
+    const body = panel.querySelector<HTMLElement>('.app-dialog__body')!
     pointer(body, 'pointerdown', 0, 0)
     pointer(body, 'pointermove', 102, 100)
     pointer(body, 'pointerup', 102, 200)

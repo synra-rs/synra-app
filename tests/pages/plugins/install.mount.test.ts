@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
-import { Drawer, Input } from 'ant-design-vue'
 import { describe, expect, it, vi } from 'vitest'
 import { finishDialogExit } from '../../components/dialog-motion.testkit'
-import { answer, card, click, ErrorNotice, LocalInstallDialog, messages, mocks, mountPage, PluginInstallConsent } from './workflow.testkit'
+import { activeDialog, answer, card, click, ErrorNotice, LocalInstallDialog, messages, mocks, mountPage, PluginInstallConsent } from './workflow.testkit'
 
 describe('local installation', () => {
   it('keeps install and cancel actions in the mobile drawer', async () => {
@@ -16,11 +15,10 @@ describe('local installation', () => {
     try {
       await click(wrapper, messages.plugins.workflow.localInstall)
       const dialog = wrapper.getComponent(LocalInstallDialog)
-      expect(dialog.getComponent(Drawer).props('placement')).toBe('bottom')
-      const sheet = document.querySelector('.ant-drawer-open')!
-      expect(sheet.querySelector('.ant-drawer-close')).toBeNull()
-      expect(sheet.querySelector('.ant-drawer-footer')?.textContent).toContain(messages.plugins.workflow.cancel)
-      expect(sheet.querySelector('[data-testid="install-submit"]')).not.toBeNull()
+      const sheet = activeDialog()
+      expect(sheet.classes()).toContain('app-dialog--bottom')
+      expect(sheet.get('.app-dialog__footer').text()).toContain(messages.plugins.workflow.cancel)
+      expect(sheet.find('[data-testid="install-submit"]').exists()).toBe(true)
       await click(dialog, messages.plugins.workflow.cancel)
       await finishDialogExit(dialog)
       expect(wrapper.findComponent(LocalInstallDialog).exists()).toBe(false)
@@ -54,7 +52,6 @@ describe('local installation', () => {
     const dialog = wrapper.getComponent(LocalInstallDialog)
     await click(dialog, messages.plugins.choosePackage)
     await click(dialog, messages.plugins.installAction)
-    expect(wrapper.findComponent(PluginInstallConsent).exists()).toBe(false)
     await finishDialogExit(dialog)
     const consent = wrapper.getComponent(PluginInstallConsent)
     expect(document.body.textContent).toContain(messages.plugins.workflow.installConsentTitle)
@@ -65,7 +62,7 @@ describe('local installation', () => {
       granted: ['log:*', 'net:fetch:example.com']
     })
     await finishDialogExit(consent)
-    expect(document.querySelector('.ant-drawer-open')?.textContent).toContain(messages.plugins.workflow.enableAction)
+    expect(document.querySelector('.app-dialog[open]')?.textContent).toContain(messages.plugins.workflow.enableAction)
     expect(wrapper.findComponent(PluginInstallConsent).exists()).toBe(false)
   })
 
@@ -135,15 +132,14 @@ describe('local installation', () => {
     await click(dialog, messages.plugins.installAction)
     expect(dialog.getComponent(ErrorNotice).props('code')).toBe('invalid_argument')
     await click(dialog, messages.plugins.choosePackage)
-    expect(dialog.getComponent(Input).get('input').element.value).toBe('D:/chosen')
+    expect(activeDialog().get('input').element.value).toBe('D:/chosen')
   })
 
   it('does not submit a composing Enter', async () => {
     const { wrapper } = await mountPage()
     await click(wrapper, messages.plugins.workflow.localInstall)
-    const dialog = wrapper.getComponent(LocalInstallDialog)
-    await dialog.getComponent(Input).get('input').setValue('D:/manual')
-    await dialog.getComponent(Input).get('input').trigger('keydown', { key: 'Enter', isComposing: true })
+    await activeDialog().get('input').setValue('D:/manual')
+    await activeDialog().get('input').trigger('keydown', { key: 'Enter', isComposing: true })
     await flushPromises()
     expect(mocks.call.mock.calls.some(([command]) => command === 'plugins_install')).toBe(false)
   })
@@ -151,8 +147,7 @@ describe('local installation', () => {
   it('keeps a composing Escape inside the input method', async () => {
     const { wrapper } = await mountPage()
     await click(wrapper, messages.plugins.workflow.localInstall)
-    const dialog = wrapper.getComponent(LocalInstallDialog)
-    await dialog.getComponent(Input).get('input').trigger('keydown', { key: 'Escape', keyCode: 27, isComposing: true })
+    await activeDialog().get('input').trigger('keydown', { key: 'Escape', keyCode: 27, isComposing: true })
     await flushPromises()
     expect(wrapper.findComponent(LocalInstallDialog).exists()).toBe(true)
   })

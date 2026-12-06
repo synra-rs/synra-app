@@ -39,14 +39,14 @@ it('submits registry queries explicitly and opens the result without another id 
   })
   const { discover: view } = await discover()
   expect(mocks.call.mock.calls.some(([name]) => name === 'plugins_catalog_search')).toBe(false)
-  await view.get('input').setValue('article')
+  await view.get('input').setValue('li')
   await click(view, messages.plugins.catalog.action)
   expect(mocks.call).toHaveBeenCalledWith('plugins_catalog_search', {
-    query: { query: 'article', offset: 0, sort: 'relevance' }
+    query: { query: 'li', offset: 0, sort: 'relevance' }
   })
   await click(view, messages.plugins.workflow.details)
   expect(mocks.call).toHaveBeenCalledWith('plugins_preview', { pluginId: item.pluginId })
-  expect(document.querySelector('.ant-drawer-open')?.textContent).toContain(item.title)
+  expect(document.querySelector('.app-dialog[open]')?.textContent).toContain(item.title)
 })
 it('discards a pending search when a configuration event changes the registry', async () => {
   const settings = useSettingsStore()
@@ -82,10 +82,10 @@ it('discards a pending search when a configuration event changes the registry', 
     value: [item]
   })
   await flushPromises()
-  expect(view.findAll('article')).toHaveLength(0)
+  expect(view.findAll('li')).toHaveLength(0)
 
   await click(view, messages.plugins.catalog.action)
-  expect(view.get('article').text()).toContain(fresh.pluginId)
+  expect(view.get('li').text()).toContain(fresh.pluginId)
   expect(mocks.call.mock.calls.filter(([command]) => command === 'plugins_catalog_search')).toHaveLength(2)
 })
 it('keeps a preview after failed installation and sends only one pending install', async () => {
@@ -105,7 +105,7 @@ it('keeps a preview after failed installation and sends only one pending install
   expect(mocks.call.mock.calls.filter(([name]) => name === 'plugins_install')).toHaveLength(1)
   finish({ ok: false, error: registryFixture.network })
   await flushPromises()
-  expect(document.querySelector('.ant-drawer-open')?.textContent).toContain(item.title)
+  expect(document.querySelector('.app-dialog[open]')?.textContent).toContain(item.title)
   expect(dialog.getComponent(ErrorNotice).props('code')).toBe('timeout')
 })
 it.each(['en', 'zh-CN'] as const)('offers registry settings in %s for an unconfigured source', async (locale) => {
@@ -142,7 +142,7 @@ it('offers a real preview by ID when the configured source has no search endpoin
   expect(view.text()).not.toContain(messages.plugins.workflow.registryMissing)
   await click(view, messages.plugins.workflow.previewPluginId)
   expect(mocks.call).toHaveBeenCalledWith('plugins_preview', { pluginId: item.pluginId })
-  expect(document.querySelector('.ant-drawer-open')?.textContent).toContain(item.title)
+  expect(document.querySelector('.app-dialog[open]')?.textContent).toContain(item.title)
 })
 it('shows a malformed mirror as a configuration error with its source position', async () => {
   answer({

@@ -1,7 +1,7 @@
 <template>
-  <AButton v-if="!triggerless" ref="trigger" size="small" :loading="busy" :disabled="operations.busy.has(plugin.pluginId)" @click="show">
+  <button v-if="!triggerless" ref="trigger" type="button" class="synra-button" :aria-busy="busy" :disabled="operations.busy.has(plugin.pluginId)" @click="show">
     {{ messages.plugins.syncAction }}
-  </AButton>
+  </button>
   <AppDialog
     v-slot="{ isDrawer }"
     :open="visible"
@@ -20,17 +20,13 @@
       <p v-if="stale" class="text-base text-ink-dim m-0">
         {{ messages.plugins.sync.stale }}
       </p>
-      <ul v-if="plan?.targets.length" class="m-0 p-0 list-none stack gap-3" data-sync-targets>
-        <li v-for="target in plan.targets" :key="target.deviceId" class="stack gap-1 min-w-0">
+      <ul v-if="plan?.targets.length" class="synra-list m-0 p-0 list-none" data-sync-targets>
+        <li v-for="target in plan.targets" :key="target.deviceId" class="synra-row stack gap-1 min-w-0">
           <div class="text-base row-between flex-wrap gap-2 min-w-0">
-            <ACheckbox
-              v-if="target.online && target.needsArtifact"
-              :checked="selectedIds.includes(target.deviceId)"
-              :disabled="busy || stale || !!report"
-              @change="event => selectTarget(target.deviceId, event.target.checked === true)"
-            >
-              {{ target.displayName || target.deviceId }}
-            </ACheckbox>
+            <label v-if="target.online && target.needsArtifact" class="row gap-2 min-h-11 min-w-0">
+              <input type="checkbox" :checked="selectedIds.includes(target.deviceId)" :disabled="busy || stale || !!report" @change="event => selectTarget(target.deviceId, (event.target as HTMLInputElement).checked)">
+              <span class="min-w-0 break-words">{{ target.displayName || target.deviceId }}</span>
+            </label>
             <span v-else class="min-w-0 break-all">{{ target.displayName || target.deviceId }}</span>
             <span class="text-sm text-ink-dim">{{ target.online ? messages.plugins.sync.online : messages.plugins.sync.offline }}</span>
           </div>
@@ -75,15 +71,15 @@
         </ul>
       </div>
       <div class="row flex-wrap gap-2 justify-end">
-        <AButton v-if="!isDrawer" ref="closeButton" @click="close">
+        <button v-if="!isDrawer" ref="closeButton" type="button" class="synra-button" @click="close">
           {{ messages.plugins.sync.close }}
-        </AButton>
-        <AButton ref="refreshButton" :disabled="operations.busy.has(plugin.pluginId)" @click="readPlan">
+        </button>
+        <button ref="refreshButton" type="button" class="synra-button" :disabled="operations.busy.has(plugin.pluginId)" @click="readPlan">
           {{ messages.plugins.sync.refresh }}
-        </AButton>
-        <AButton v-if="plan && !report" type="primary" :loading="sending" :disabled="!canSend || operations.busy.has(plugin.pluginId)" @click="send">
+        </button>
+        <button v-if="plan && !report" type="button" data-variant="primary" class="synra-button" :aria-busy="sending" :disabled="(!canSend || operations.busy.has(plugin.pluginId)) || (sending)" @click="send">
           {{ selectedTargets.length ? messages.plugins.sync.sendTo(selectedTargets.length) : messages.plugins.sync.start }}
-        </AButton>
+        </button>
       </div>
     </div>
   </AppDialog>
@@ -93,7 +89,6 @@
 import type { PluginSnapshot, SyncPlanDto, SyncReport } from '@synra/protocol'
 import type { Failure } from '../../features/plugins/actions'
 import type { usePluginOperations } from '../../features/plugins/operations'
-import { Button as AButton, Checkbox as ACheckbox } from 'ant-design-vue'
 import { computed, inject, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { routerKey, RouterLink } from 'vue-router'
 import { kernel } from '../../app/kernel'
@@ -113,9 +108,9 @@ const selectedIds = ref<string[]>([])
 const report = ref<SyncReport>()
 const error = ref<Failure>()
 const stale = ref(false)
-const trigger = ref<{ $el: HTMLButtonElement }>()
-const closeButton = ref<{ $el: HTMLButtonElement }>()
-const refreshButton = ref<{ $el: HTMLButtonElement }>()
+const trigger = ref<HTMLButtonElement>()
+const closeButton = ref<HTMLButtonElement>()
+const refreshButton = ref<HTMLButtonElement>()
 const sending = computed(() => props.operations.busy.get(props.plugin.pluginId) === 'syncRun')
 const busy = computed(() => sending.value || props.operations.busy.get(props.plugin.pluginId) === 'syncPlan')
 const eligibleTargets = computed(() => plan.value?.targets.filter(target => target.needsArtifact && target.online) ?? [])
@@ -142,7 +137,7 @@ async function show(): Promise<void> {
     return
   opened.value = true
   await nextTick()
-  closeButton.value?.$el.focus()
+  closeButton.value?.focus()
   if (!report.value && !error.value)
     await readPlan()
 }
@@ -150,7 +145,7 @@ async function show(): Promise<void> {
 async function release(): Promise<void> {
   opened.value = false
   await nextTick()
-  trigger.value?.$el.focus()
+  trigger.value?.focus()
 }
 
 async function readPlan(): Promise<void> {
@@ -201,7 +196,7 @@ async function send(): Promise<void> {
   }
   await nextTick()
   if (visible.value)
-    (closeButton.value ?? refreshButton.value)?.$el.focus()
+    (closeButton.value ?? refreshButton.value)?.focus()
 }
 
 function deviceName(id: string): string {

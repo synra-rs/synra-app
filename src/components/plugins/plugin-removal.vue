@@ -1,5 +1,5 @@
 <template>
-  <AppDialog v-slot="{ isDrawer }" :open="visible" :width="440" :title="messages.plugins.removeTitle" :closable="!busy" :mask-closable="!busy" :keyboard="!busy" @cancel="close" @closed="finishClose">
+  <AppDialog :open="visible" :width="440" :title="messages.plugins.removeTitle" :closable="!busy" :mask-closable="!busy" :keyboard="!busy" @cancel="close" @closed="finishClose">
     <div class="stack gap-4">
       <p class="text-base m-0">
         {{ messages.plugins.removeDetail(plugin.title) }}
@@ -7,17 +7,18 @@
       <p class="text-sm text-ink-dim font-mono m-0 break-all">
         {{ messages.plugins.removeDataPath(plugin.dataPath) }}
       </p>
-      <ACheckbox v-model:checked="removeData" :disabled="busy">
+      <label class="row gap-2 min-h-11 items-center">
+        <input v-model="removeData" type="checkbox" :disabled="busy">
         {{ messages.plugins.removeDeleteData }}
-      </ACheckbox>
+      </label>
       <ErrorNotice v-if="library.errors[plugin.pluginId]" :code="library.errors[plugin.pluginId]!.code" :actions="library.errors[plugin.pluginId]!.actions?.filter(action => action.kind !== 'retry')" />
-      <div class="row gap-2 justify-end">
-        <AButton v-if="!isDrawer" :disabled="busy" @click="close">
+      <div class="row flex-wrap gap-2 justify-end">
+        <button type="button" class="synra-button" :disabled="busy" @click="close">
           {{ messages.plugins.workflow.cancel }}
-        </AButton>
-        <AButton type="primary" danger :loading="busy" @click="remove">
+        </button>
+        <button type="button" data-variant="danger" class="synra-button" :aria-busy="busy" :disabled="busy" @click="remove">
           {{ messages.plugins.removeAction }}
-        </AButton>
+        </button>
       </div>
     </div>
   </AppDialog>
@@ -26,7 +27,6 @@
 <script setup lang="ts">
 import type { PluginSnapshot } from '@synra/protocol'
 import type { PluginLibrary } from '../../features/plugins/library'
-import { Button as AButton, Checkbox as ACheckbox } from 'ant-design-vue'
 import { computed, ref } from 'vue'
 import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { messages } from '../../messages'

@@ -14,12 +14,12 @@
         </div>
         <code class="text-sm text-ink-dim select-text break-all">{{ publisher.fingerprint }}</code>
         <div class="row gap-2">
-          <AButton v-if="publisher.trust !== 'trusted'" size="small" :loading="model.deciding === publisher.publisherId" :disabled="!!model.deciding" @click="model.decide(publisher.publisherId, publisher.fingerprint, 'trusted')">
+          <button v-if="publisher.trust !== 'trusted'" type="button" class="synra-button" :aria-busy="model.deciding === publisher.publisherId" :disabled="(!!model.deciding) || (model.deciding === publisher.publisherId)" @click="model.decide(publisher.publisherId, publisher.fingerprint, 'trusted')">
             {{ messages.plugins.publishers.trust }}
-          </AButton>
-          <AButton v-if="publisher.trust !== 'revoked'" size="small" :loading="model.deciding === publisher.publisherId" :disabled="!!model.deciding" @click="model.decide(publisher.publisherId, publisher.fingerprint, 'revoked')">
+          </button>
+          <button v-if="publisher.trust !== 'revoked'" type="button" class="synra-button" :aria-busy="model.deciding === publisher.publisherId" :disabled="(!!model.deciding) || (model.deciding === publisher.publisherId)" @click="model.decide(publisher.publisherId, publisher.fingerprint, 'revoked')">
             {{ messages.plugins.publishers.revoke }}
-          </AButton>
+          </button>
         </div>
         <ErrorNotice v-if="model.errors[publisher.publisherId]" :code="model.errors[publisher.publisherId]!.code" :actions="model.errors[publisher.publisherId]!.actions" />
       </div>
@@ -29,7 +29,6 @@
 
 <script setup lang="ts">
 import type { Publishers } from '../../features/plugins/publishers'
-import { Button as AButton } from 'ant-design-vue'
 import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { messages } from '../../messages'
 import AppDialog from '../AppDialog.vue'

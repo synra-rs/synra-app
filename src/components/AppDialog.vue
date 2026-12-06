@@ -1,151 +1,51 @@
-<style>
-.app-dialog-modal:not(.ant-modal-centered) {
-  --app-dialog-top: min(100px, 12.5vh);
-}
-
-.app-dialog-modal:not(.ant-modal-centered) .ant-modal {
-  top: var(--app-dialog-top);
-}
-
-.app-dialog-modal .ant-modal-content {
-  display: flex;
-  flex-direction: column;
-  height: var(--app-dialog-height);
-  max-height: calc(100vh - var(--app-dialog-top, 0px) - 3rem);
-  max-height: calc(100dvh - var(--app-dialog-top, 0px) - 3rem);
-}
-
-.app-dialog-modal .ant-modal-header,
-.app-dialog-modal .ant-modal-footer {
-  flex: none;
-}
-
-.app-dialog-modal .ant-modal-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.app-dialog-modal .ant-modal-body,
-.app-drawer .ant-drawer-body {
-  overscroll-behavior: contain;
-}
-
-.app-bottom-sheet .ant-drawer-content-wrapper {
-  max-height: calc(100vh - 1rem);
-  max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)));
-  translate: 0 var(--app-sheet-offset, 0px);
-}
-
-.app-bottom-sheet .ant-drawer-content {
-  position: relative;
-  border-start-start-radius: var(--synra-radius-surface);
-  border-start-end-radius: var(--synra-radius-surface);
-}
-
-.app-bottom-sheet .ant-drawer-header,
-.app-bottom-sheet .ant-drawer-body,
-.app-bottom-sheet .ant-drawer-footer {
-  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
-}
-
-.app-bottom-sheet .ant-drawer-body {
-  padding-block: 1rem;
-}
-
-.app-bottom-sheet .ant-drawer-wrapper-body {
-  padding-top: 2rem;
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.app-dialog-handle {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 1;
-}
-
-.app-bottom-sheet-dragging .ant-drawer-content-wrapper {
-  transition: none;
-}
-
-.app-bottom-sheet .ant-drawer-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-@media (any-pointer: coarse) {
-  .app-bottom-sheet .ant-drawer-footer .ant-btn {
-    min-height: var(--synra-control-touch);
-  }
-}
-
-body:has(
-  .app-drawer.ant-drawer-open,
-  .app-drawer .ant-drawer-content-wrapper[class*="-leave-active"],
-  .app-dialog-modal:not([inert])
-) .debug-bubble {
-  visibility: hidden;
-}
-</style>
-
 <template>
-  <ADrawer
-    v-if="isDrawer"
-    :open="open"
-    :title="showTitle ? title : undefined"
-    :closable="false"
-    :mask-closable="maskClosable"
-    :keyboard="keyboard"
-    :push="false"
-    :autofocus="drawerAutofocus"
-    :placement="bottomSheet ? 'bottom' : 'right'"
-    :width="drawerWidth"
-    :height="panelHeight"
-    :root-class-name="drawerClasses"
-    :content-wrapper-style="bottomSheet ? { '--app-sheet-offset': `${offset}px` } : {}"
-    @close="emit('cancel')"
-    @after-open-change="afterDrawerChange"
-  >
-    <div ref="drawerContent" class="min-w-0">
-      <BottomSheetHandle v-if="bottomSheet && swipeClosable" class="app-dialog-handle" :drag="drag" />
-      <slot :is-drawer="true" />
-    </div>
-    <template v-if="$slots.footer" #footer>
-      <slot name="footer" :is-drawer="true" />
-    </template>
-  </ADrawer>
-  <AModal
-    v-else
-    :open="open"
-    :title="showTitle ? title : undefined"
-    :width="width"
-    :closable="closable"
-    :mask-closable="maskClosable"
-    :keyboard="keyboard"
-    :footer="$slots.footer ? undefined : null"
-    :wrap-props="{ 'aria-label': showTitle ? undefined : title, 'inert': !open || undefined }"
-    :wrap-class-name="`app-dialog-modal ${dialogClass}`"
-    :style="{ '--app-dialog-height': `${panelHeight}px` }"
-    :after-close="afterClosed"
-    :centered="centered"
-    @cancel="emit('cancel')"
-  >
-    <slot :is-drawer="false" />
-    <template v-if="$slots.footer" #footer>
-      <slot name="footer" :is-drawer="false" />
-    </template>
-  </AModal>
+  <Teleport to="body">
+    <div v-if="fallback" class="app-dialog-scrim" aria-hidden="true" @click="cancelFromBackdrop" />
+    <dialog
+      ref="dialog"
+      class="app-dialog"
+      :class="[`app-dialog--${surface}`, dialogClass, { 'app-dialog--offset': !centered, 'app-dialog--dragging': dragging }]"
+      :style="{ '--app-dialog-width': `${width}px`, '--app-dialog-height': height && `${height}px`, '--app-sheet-offset': `${offset}px` }"
+      :data-fallback="fallback || undefined"
+      :aria-label="title"
+      aria-modal="true"
+      role="dialog"
+      @cancel.prevent="cancelFromKeyboard"
+      @keydown="onKeydown"
+      @pointerdown="onPointerDown"
+      @click="onBackdropClick"
+    >
+      <div v-if="rendered" class="app-dialog__panel" :inert="!open">
+        <BottomSheetHandle v-if="bottomSheet && swipeClosable" :drag="drag" />
+        <header v-if="showTitle || closable" class="app-dialog__header">
+          <h2 v-if="showTitle" ref="heading" class="app-dialog__title" tabindex="-1">
+            {{ title }}
+          </h2>
+          <button v-if="closable" type="button" class="synra-button app-dialog__close" data-variant="quiet" :aria-label="messages.window.close" @click="emit('cancel')">
+            <span class="i-carbon-close" aria-hidden="true" />
+          </button>
+        </header>
+        <div class="app-dialog__body" tabindex="-1">
+          <slot :is-drawer="isDrawer" />
+        </div>
+        <footer v-if="$slots.footer" class="app-dialog__footer">
+          <slot name="footer" :is-drawer="isDrawer" />
+        </footer>
+      </div>
+    </dialog>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { Drawer as ADrawer, Modal as AModal } from 'ant-design-vue'
-import { computed, inject, nextTick, onBeforeUnmount, ref, watch, watchEffect, watchPostEffect } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import { hostEnvironmentKey } from '../app/host-environment'
+import { hideMainFromAssistiveTechnology } from '../app/legacy-dialog'
 import { useBottomSheetDrag } from '../composables/use-bottom-sheet-drag'
 import { useNarrowLayout } from '../composables/use-narrow-layout'
+import { messages } from '../messages'
+import { isComposing } from '../utils/keyboard'
 import BottomSheetHandle from './BottomSheetHandle.vue'
+import './app-dialog.css'
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -153,6 +53,7 @@ const props = withDefaults(defineProps<{
   showTitle?: boolean
   drawer?: boolean
   drawerAutofocus?: boolean
+  unmountContent?: boolean
   centered?: boolean
   dialogClass?: string
   width?: number
@@ -173,114 +74,193 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ cancel: [], closed: [], drawerOpened: [] }>()
 const environment = inject(hostEnvironmentKey, undefined)
 const narrow = useNarrowLayout()
-function chooseSurface(): 'bottom' | 'right' | 'modal' {
-  if (environment?.value?.kind === 'mobile' || narrow.value)
-    return 'bottom'
-  return props.drawer ? 'right' : 'modal'
-}
-const surface = ref(chooseSurface())
-watchEffect(() => {
-  if (props.open)
-    surface.value = chooseSurface()
-}, { flush: 'sync' })
+const dialog = ref<HTMLDialogElement>()
+const heading = ref<HTMLElement>()
+const rendered = ref(props.open)
+const fallback = ref(false)
+const surface = ref<'bottom' | 'right' | 'modal'>('modal')
 const bottomSheet = computed(() => surface.value === 'bottom')
 const isDrawer = computed(() => surface.value !== 'modal')
-const panelHeight = computed(() => props.height ?? (props.drawer ? 480 : 360))
-// Keep a clickable strip of the mask beside wide side drawers.
-const drawerWidth = computed(() => `min(${props.width}px, calc(100vw - 3rem))`)
 const swipeClosable = computed(() => props.maskClosable || props.keyboard)
-const drag = useBottomSheetDrag(
-  '.ant-drawer-content-wrapper',
-  () => props.open && bottomSheet.value && swipeClosable.value,
-  () => emit('cancel')
-)
+const drag = useBottomSheetDrag('.app-dialog', () => props.open && bottomSheet.value && swipeClosable.value, () => emit('cancel'))
 const { dragging, offset, stopTracking, resetDrag } = drag
-const drawerClasses = computed(() => [
-  'app-drawer',
-  bottomSheet.value && 'app-bottom-sheet',
-  dragging.value && 'app-bottom-sheet-dragging',
-  props.drawer && 'app-details-drawer',
-  props.dialogClass
-].filter(Boolean).join(' '))
-const drawerContent = ref<HTMLElement>()
+let motion: Animation | undefined
 let returnFocus: HTMLElement | undefined
+let beganOnBackdrop = false
+let compositionEscape = false
+let restoreBackdropAccessibility: (() => void) | undefined
 
-watch([
-  () => props.open,
-  bottomSheet,
-  swipeClosable
-], ([open, bottom]) => {
-  if (open || !bottom)
+watch([bottomSheet, swipeClosable], ([bottom, swipe]) => {
+  if (!bottom || !swipe)
     resetDrag()
-  else
-    stopTracking()
-})
-onBeforeUnmount(stopTracking)
-
-watch(() => isDrawer.value && props.open, (open) => {
-  if (open && !returnFocus && document.activeElement instanceof HTMLElement)
-    returnFocus = document.activeElement
-  else if (!isDrawer.value)
-    restoreFocus()
-}, { immediate: true })
-onBeforeUnmount(restoreFocus)
-
-watchPostEffect((onCleanup) => {
-  // Ant Design Vue 4's Drawer does not forward ARIA attributes to its portal.
-  const drawer = drawerContent.value?.closest<HTMLElement>('.ant-drawer')
-  if (!drawer)
-    return
-  drawer.setAttribute('role', 'dialog')
-  drawer.setAttribute('aria-modal', 'true')
-  drawer.setAttribute('aria-label', props.title)
-  drawer.toggleAttribute('inert', !props.open)
-  drawer.addEventListener('keydown', keepFocusInDrawer)
-  onCleanup(() => drawer.removeEventListener('keydown', keepFocusInDrawer))
 })
 
-function restoreFocus(): void {
-  const target = returnFocus
-  returnFocus = undefined
-  if (!target)
-    return
-  void nextTick(() => {
-    if (target.isConnected && document.activeElement === document.body)
-      target.focus({ preventScroll: true })
+watchEffect(() => {
+  if (props.open) {
+    rendered.value = true
+    surface.value = environment?.value?.kind === 'mobile' || narrow.value
+      ? 'bottom'
+      : props.drawer ? 'right' : 'modal'
+  }
+}, { flush: 'sync' })
+
+function motionFor(node: HTMLDialogElement, entering: boolean): Animation | undefined {
+  if (fallback.value || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || !node.animate)
+    return undefined
+  const keyframes = {
+    bottom: [
+      { translate: '0 100%', opacity: 0.65 },
+      { translate: `0 ${offset.value}px`, opacity: 1 }
+    ],
+    right: [
+      { translate: '1.5rem 0', opacity: 0 },
+      { translate: '0 0', opacity: 1 }
+    ],
+    modal: [
+      { opacity: 0 },
+      { opacity: 1 }
+    ]
+  }[surface.value]
+  return node.animate(entering
+    ? keyframes
+    : keyframes.reverse(), {
+    duration: entering ? 170 : 130,
+    easing: 'cubic-bezier(.2,.7,.2,1)',
+    fill: 'both'
   })
 }
 
-function afterDrawerChange(open: boolean): void {
-  if (open && props.open)
-    emit('drawerOpened')
-  else if (!open)
-    afterClosed()
-}
+watch([
+  dialog,
+  () => props.open
+], ([node, open]) => {
+  if (!node)
+    return
+  if (open) {
+    motion?.cancel()
+    resetDrag()
+    if (!node.open) {
+      const active = document.activeElement
+      returnFocus = active instanceof HTMLElement
+        ? active
+        : undefined
+      if (typeof node.showModal === 'function')
+        node.showModal()
+      else
+        showFallback(node)
+      if (props.drawerAutofocus)
+        heading.value?.focus({ preventScroll: true })
+    }
+    motion = motionFor(node, true)
+    if (motion) {
+      const entry = motion
+      void entry.finished.then(() => entry.cancel(), () => {})
+    }
+    if (isDrawer.value)
+      emit('drawerOpened')
+    return
+  }
+  if (!node.open)
+    return
+  motion?.cancel()
+  stopTracking()
+  const exit = motion = motionFor(node, false)
+  if (exit)
+    void exit.finished.then(() => finishClose(node), () => {})
+  else
+    finishClose(node)
+}, { flush: 'post' })
 
-function afterClosed(): void {
+function finishClose(node: HTMLDialogElement): void {
   if (props.open)
     return
+  closeDialog(node)
+  if (props.unmountContent)
+    rendered.value = false
+  motion?.cancel()
   resetDrag()
-  restoreFocus()
+  const active = document.activeElement
+  if ((active === document.body || node.contains(active)) && returnFocus?.isConnected)
+    returnFocus.focus({ preventScroll: true })
+  returnFocus = undefined
   emit('closed')
 }
 
-function keepFocusInDrawer(event: KeyboardEvent): void {
-  if (event.key !== 'Tab' || !(event.currentTarget instanceof HTMLElement))
-    return
-  const drawer = event.currentTarget
-  const controls = [
-    ...drawer.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], summary, [tabindex]')
-  ]
-    .filter(control => control.tabIndex >= 0 && !control.matches(':disabled') && control.getClientRects().length > 0)
-  const next = event.shiftKey
-    ? controls.at(-1)
-    : controls[0]
-  const edge = event.shiftKey
-    ? controls[0]
-    : controls.at(-1)
-  if (event.target !== edge && controls.some(control => control === event.target))
-    return
-  event.preventDefault()
-  next?.focus()
+function showFallback(node: HTMLDialogElement): void {
+  fallback.value = true
+  node.open = true
+  const firstControl = node.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled), .app-dialog__body')
+  firstControl?.focus({ preventScroll: true })
+  const restoreMain = hideMainFromAssistiveTechnology()
+  const preserveFocus = (event: FocusEvent): void => {
+    if (props.open && event.target instanceof Node && !node.contains(event.target))
+      (heading.value ?? firstControl)?.focus({ preventScroll: true })
+  }
+  document.addEventListener('focusin', preserveFocus)
+  restoreBackdropAccessibility = () => {
+    document.removeEventListener('focusin', preserveFocus)
+    restoreMain()
+  }
 }
+
+function closeDialog(node: HTMLDialogElement): void {
+  if (fallback.value) {
+    fallback.value = false
+    node.open = false
+    restoreBackdropAccessibility?.()
+    restoreBackdropAccessibility = undefined
+  }
+  else {
+    node.close()
+  }
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    compositionEscape = isComposing(event) || event.defaultPrevented
+    if (fallback.value && !compositionEscape) {
+      event.preventDefault()
+      cancelFromKeyboard()
+    }
+  }
+  if (event.key !== 'Tab' || !props.open || !dialog.value)
+    return
+  const controls = Array.from(dialog.value.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], summary, [tabindex]'))
+    .filter(control => control.tabIndex >= 0 && !control.matches(':disabled') && control.getClientRects().length > 0)
+  const first = controls[0]
+  const last = controls.at(-1)
+  if (!controls.includes(document.activeElement as HTMLElement) || document.activeElement === (event.shiftKey ? first : last)) {
+    event.preventDefault()
+    const target = event.shiftKey ? last : first
+    target?.focus()
+  }
+}
+
+function cancelFromKeyboard(): void {
+  if (props.open && props.keyboard && !compositionEscape)
+    emit('cancel')
+  compositionEscape = false
+}
+
+function onPointerDown(event: PointerEvent): void {
+  beganOnBackdrop = event.target === event.currentTarget
+}
+
+function onBackdropClick(event: MouseEvent): void {
+  if (beganOnBackdrop && event.target === event.currentTarget)
+    cancelFromBackdrop()
+  beganOnBackdrop = false
+}
+
+function cancelFromBackdrop(): void {
+  if (props.open && props.maskClosable)
+    emit('cancel')
+}
+
+onBeforeUnmount(() => {
+  motion?.cancel()
+  stopTracking()
+  if (dialog.value?.open)
+    closeDialog(dialog.value)
+})
 </script>

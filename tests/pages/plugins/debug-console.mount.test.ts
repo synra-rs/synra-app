@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { flushPromises, mount } from '@vue/test-utils'
-import { Select } from 'ant-design-vue'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { publishWireLine } from '@/debug/wire-stream'
 import { DebugConsole, terminalState } from './overlay-terminal.testkit'
@@ -15,7 +14,7 @@ it('dismisses the console from the mask and returns focus to the wire bubble', a
     bubble.click()
     await flushPromises()
     const layer = document.querySelector('.debug-layer')!
-    expect(layer.querySelector('.debug-head button')).toBeNull()
+    expect(layer.querySelector('.debug-head button')).not.toBeNull()
     expect(layer.querySelector('.app-bottom-sheet-handle')).not.toBeNull()
     layer.querySelector<HTMLElement>('.debug-scrim')!.click()
     await flushPromises()
@@ -89,13 +88,13 @@ it('filters the terminal view by peer without dropping history', async () => {
     expect(terminalState.last?.writes.join('')).toContain('event.a')
     expect(terminalState.last?.writes.join('')).toContain('event.b')
 
-    const peerSelect = debug.getComponent(Select)
-    await peerSelect.vm.$emit('update:value', 'peer-a')
+    const peerSelect = new DOMWrapper(document.body).get('select[data-testid="debug-peer-filter"]')
+    await peerSelect.setValue('peer-a')
     await flushPromises()
     expect(terminalState.last?.writes.join('')).toContain('event.a')
     expect(terminalState.last?.writes.join('')).not.toContain('event.b')
 
-    await peerSelect.vm.$emit('update:value', '')
+    await peerSelect.setValue('')
     await flushPromises()
     expect(terminalState.last?.writes.join('')).toContain('event.a')
     expect(terminalState.last?.writes.join('')).toContain('event.b')
@@ -195,7 +194,7 @@ it('opens correlation details when a metadata line is clicked', async () => {
     expect(link, 'the metadata line is not linked').toBeDefined()
     terminalState.last?.options.linkHandler?.activate(new MouseEvent('click'), `synra-wire:${link}`)
     await flushPromises()
-    const drawer = document.querySelector('.ant-drawer-open')
+    const drawer = document.querySelector('dialog[open]')
     expect(drawer?.getAttribute('aria-label')).toBe(messages.debug.metadata)
     expect(drawer?.textContent).toContain('trace-1')
     expect(drawer?.textContent).toContain('request-1')

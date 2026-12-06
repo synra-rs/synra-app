@@ -32,10 +32,10 @@ describe('the settings page', () => {
     const wrapper = await mountPage()
     try {
       await flushPromises()
-      const wire = wrapper.findAllComponents({ name: 'ASwitch' }).find(value => value.attributes('aria-label') === messages.settings.wire.show)
+      const wire = wrapper.findAll<HTMLInputElement>('input[role="switch"]').find(value => value.attributes('aria-label') === messages.settings.wire.show)
       expect(wire).toBeDefined()
-      expect(wire!.props('checked')).toBe(true)
-      await wire!.vm.$emit('change', false)
+      expect(wire!.element.checked).toBe(true)
+      await wire!.setValue(false)
       await flushPromises()
       expect(mocks.call).toHaveBeenCalledWith('config_set', {
         patch: {
@@ -103,7 +103,7 @@ describe('the settings page', () => {
     expect(document.activeElement?.textContent?.trim()).toBe(messages.settings.field.rename)
     wrapper.unmount()
   })
-  it('shows a preference the kernel has a value for', async () => {
+  it('shows device information and both versions in About', async () => {
     answer({
       config_get: {
         values: { 'ui.theme': 'dark' },
@@ -114,7 +114,10 @@ describe('the settings page', () => {
     const wrapper = await mountPage()
     await flushPromises()
     await openCategory(wrapper, 'about')
-    expect(wrapper.text()).toContain(messages.settings.themeFixed)
+    const about = wrapper.get('[data-testid="settings-about"]')
+    expect(about.text()).toContain(IDENTITY.deviceId)
+    expect(about.text()).toContain(messages.settings.field.frontend)
+    expect(about.text()).toContain(messages.settings.field.core)
     wrapper.unmount()
   })
   it('writes the cancel-confirmation preference under its own key', async () => {
@@ -125,11 +128,11 @@ describe('the settings page', () => {
     })
     const wrapper = await mountPage()
     await flushPromises()
-    const switches = wrapper.findAllComponents({ name: 'ASwitch' })
+    const switches = wrapper.findAll<HTMLInputElement>('input[role="switch"]')
     expect(switches).toHaveLength(4)
     const cancelSwitch = switches.find(value => value.attributes('aria-label') === messages.settings.transfers.cancelAsk)
     expect(cancelSwitch).toBeDefined()
-    await cancelSwitch?.vm.$emit('change', false)
+    await cancelSwitch?.setValue(false)
     await flushPromises()
     expect(mocks.call).toHaveBeenCalledWith('config_set', {
       patch: {
@@ -152,9 +155,9 @@ describe('the settings page', () => {
     const wrapper = await mountPage()
     await flushPromises()
     await openCategory(wrapper, 'plugins')
-    const select = wrapper.findAllComponents({ name: 'ASelect' }).find(select => select.attributes('data-testid') === 'plugin-update-policy')!
-    expect(select.props('value')).toBe('notify-only')
-    await select.vm.$emit('change', policy)
+    const select = wrapper.get<HTMLSelectElement>('[data-testid="plugin-update-policy"]')
+    expect(select.element.value).toBe('notify-only')
+    await select.setValue(policy)
     await flushPromises()
     expect(mocks.call).toHaveBeenCalledWith('config_set', {
       patch: {
@@ -174,8 +177,8 @@ describe('the settings page', () => {
     const wrapper = await mountPage()
     await flushPromises()
     await openCategory(wrapper, 'plugins')
-    const select = wrapper.findAllComponents({ name: 'ASelect' }).find(select => select.attributes('data-testid') === 'plugin-update-policy')!
-    expect(select.props('value')).toBe('auto-minor')
+    const select = wrapper.get<HTMLSelectElement>('[data-testid="plugin-update-policy"]')
+    expect(select.element.value).toBe('auto-minor')
     const { useSettingsStore } = await import('@/stores/settings')
     useSettingsStore().apply({
       type: 'configUpdated',
@@ -185,7 +188,7 @@ describe('the settings page', () => {
       }
     })
     await flushPromises()
-    expect(select.props('value')).toBe('auto-all')
+    expect(select.element.value).toBe('auto-all')
     wrapper.unmount()
   })
   it('writes the receive-notification switch under its own key', async () => {
@@ -196,9 +199,9 @@ describe('the settings page', () => {
     })
     const wrapper = await mountPage()
     await flushPromises()
-    const notifySwitch = wrapper.findAllComponents({ name: 'ASwitch' }).find(value => value.attributes('aria-label') === messages.settings.transfers.notify)
+    const notifySwitch = wrapper.findAll<HTMLInputElement>('input[role="switch"]').find(value => value.attributes('aria-label') === messages.settings.transfers.notify)
     expect(notifySwitch).toBeDefined()
-    await notifySwitch?.vm.$emit('change', false)
+    await notifySwitch?.setValue(false)
     await flushPromises()
     expect(mocks.call).toHaveBeenCalledWith('config_set', {
       patch: {

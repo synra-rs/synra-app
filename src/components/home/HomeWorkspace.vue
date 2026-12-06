@@ -1,8 +1,50 @@
+<style scoped>
+.workspace-next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--synra-line);
+  border-radius: var(--synra-radius-surface);
+  background: var(--synra-surface);
+  background: color-mix(in srgb, var(--synra-primary) 7%, var(--synra-surface));
+}
+
+.workspace-next__symbol {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--synra-radius-control);
+  background-color: var(--synra-selection);
+  color: var(--synra-primary-ink);
+  font-size: 1.25rem;
+}
+
+.workspace-favorite {
+  display: grid;
+  gap: 0.5rem;
+}
+
+@media (max-width: 36rem) {
+  .workspace-next {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .workspace-next__action {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+</style>
+
 <template>
   <section v-if="nextStep || favoritePlugins.length" class="stack gap-4 min-w-0">
-    <div v-if="nextStep" class="p-3 border border-line rounded-surface bg-surface row-between flex-wrap gap-3 min-w-0 sm:p-4" data-testid="workspace-next-step">
+    <div v-if="nextStep" class="workspace-next" data-testid="workspace-next-step">
+      <span class="workspace-next__symbol" :class="nextStep.to === '/devices' ? 'i-carbon-connect' : 'i-carbon-application'" aria-hidden="true" />
       <div class="stack gap-1 min-w-0">
-        <h2 class="text-base font-semibold m-0">
+        <h2 class="text-xl font-semibold m-0">
           {{ nextStep.title }}
         </h2>
         <p class="text-sm text-ink-dim m-0">
@@ -10,34 +52,34 @@
         </p>
       </div>
       <RouterLink v-slot="{ href, navigate }" :to="nextStep.to" custom>
-        <AButton type="primary" class="touch-row-action" :href="href" @click="navigate">
+        <a data-variant="primary" class="synra-button touch-row-action" :href="href" @click="navigate">
           {{ nextStep.action }}
-        </AButton>
+        </a>
       </RouterLink>
     </div>
     <div v-if="favoritePlugins.length" class="stack gap-2 min-w-0" data-testid="favorite-plugins">
       <h2 class="text-base font-medium m-0">
         {{ messages.home.workspace.favorites }}
       </h2>
-      <ul class="m-0 p-0 list-none border border-line rounded-surface bg-surface divide-line divide-y">
-        <li v-for="plugin in favoritePlugins" :key="plugin.pluginId" class="px-3 py-2 stack gap-2 min-w-0 sm:px-4">
+      <ul class="synra-list">
+        <li v-for="plugin in favoritePlugins" :key="plugin.pluginId" class="synra-row workspace-favorite">
           <div class="row-between gap-2 min-w-0">
             <div class="stack gap-0.5 min-w-0">
               <span class="text-base font-medium break-words">{{ plugin.title }}</span>
               <span v-if="!canOpenPlugin(plugin)" class="text-sm text-ink-dim">{{ messages.plugins.states[plugin.state as keyof typeof messages.plugins.states] ?? plugin.state }}</span>
             </div>
             <div class="row shrink-0 gap-1">
-              <AButton v-if="canOpenPlugin(plugin)" class="touch-row-action" size="small" :aria-label="messages.plugins.openLabel(plugin.title)" :loading="library.operations.busy.has(plugin.pluginId)" @click="library.open(plugin)">
+              <button v-if="canOpenPlugin(plugin)" type="button" class="synra-button touch-row-action" :aria-label="messages.plugins.openLabel(plugin.title)" :aria-busy="library.operations.busy.has(plugin.pluginId)" :disabled="library.operations.busy.has(plugin.pluginId)" @click="library.open(plugin)">
                 {{ messages.plugins.openAction }}
-              </AButton>
+              </button>
               <RouterLink v-else v-slot="{ href, navigate }" :to="{ path: '/plugins', query: { plugin: plugin.pluginId } }" custom>
-                <AButton class="touch-row-action" size="small" :href="href" @click="navigate">
+                <a class="synra-button touch-row-action" :href="href" @click="navigate">
                   {{ messages.plugins.workflow.details }}
-                </AButton>
+                </a>
               </RouterLink>
-              <AButton type="text" class="synra-icon-button touch-row-action" :aria-label="messages.home.workspace.unfavorite(plugin.title)" @click="favorites.toggle(plugin.pluginId)">
+              <button type="button" data-variant="quiet" class="synra-button synra-icon-button touch-row-action" :aria-label="messages.home.workspace.unfavorite(plugin.title)" @click="favorites.toggle(plugin.pluginId)">
                 <span class="i-carbon-star-filled" aria-hidden="true" />
-              </AButton>
+              </button>
             </div>
           </div>
           <ErrorNotice v-if="library.errors[plugin.pluginId]" :code="library.errors[plugin.pluginId]!.code" :detail="library.errors[plugin.pluginId]!.detail" />
@@ -48,7 +90,6 @@
 </template>
 
 <script setup lang="ts">
-import { Button as AButton } from 'ant-design-vue'
 import { computed, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { canOpenPlugin } from '../../features/plugins/availability'

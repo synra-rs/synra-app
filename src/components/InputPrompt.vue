@@ -11,29 +11,28 @@
         {{ messages.input.plugin }} · {{ request.pluginId }}
       </p>
       <ErrorNotice v-if="input.error" :code="input.error.code" :params="input.error.params" />
-      <div class="row gap-2 justify-end">
-        <AButton :disabled="input.busy" @click="input.decide(false)">
+      <div class="synra-actions justify-end">
+        <button type="button" class="synra-button" :disabled="input.busy" @click="input.decide(false)">
           {{ messages.input.refuse }}
-        </AButton>
-        <AButton type="primary" :loading="input.busy" @click="input.decide(true)">
+        </button>
+        <button type="button" data-variant="primary" class="synra-button" :aria-busy="input.busy" :disabled="input.busy" @click="input.decide(true)">
           {{ messages.input.allow }}
-        </AButton>
+        </button>
       </div>
     </div>
   </AppDialog>
   <aside v-if="session?.phase === 'active' || session?.phase === 'starting'" role="status" :aria-label="messages.input.indicator" class="p-3 border border-line rounded-surface bg-raised shadow-lg bottom-20 left-4 right-4 fixed z-90 md:max-w-md md:bottom-4 md:left-auto">
     <div class="row flex-wrap gap-3 justify-between">
       <span class="text-sm">{{ session.phase === 'active' ? messages.input.active(session.displayName) : messages.input.starting }}</span>
-      <AButton danger size="small" :loading="input.busy" @click="input.stop">
+      <button type="button" data-variant="danger" class="synra-button" :aria-busy="input.busy" :disabled="input.busy" @click="input.stop">
         {{ messages.input.stop }}
-      </AButton>
+      </button>
     </div>
     <ErrorNotice v-if="input.error" :code="input.error.code" :params="input.error.params" />
   </aside>
 </template>
 
 <script setup lang="ts">
-import { Button as AButton } from 'ant-design-vue'
 import { computed, shallowRef, watch } from 'vue'
 import { messages } from '../messages'
 import { useDialogVisibility } from '../stores/dialogs'

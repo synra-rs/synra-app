@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
-import { Modal } from 'ant-design-vue'
 import { expect, it } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { dismissActiveDialog, useDialogVisibility } from '@/stores/dialogs'
@@ -27,10 +26,10 @@ it('keeps the underlying dialog suspended until search finishes closing', async 
   const scope = effectScope()
   try {
     const behind = scope.run(() => useDialogVisibility(ref(true), 20))!
+    expect(behind.value).toBe(false)
     expect(dismissActiveDialog()).toBe(true)
     await flushPromises()
-    expect(wrapper.getComponent(Modal).props('open')).toBe(false)
-    expect(behind.value).toBe(false)
+    expect(document.querySelector('dialog[open]')).toBeNull()
     await finishDialogExit(wrapper)
     expect(behind.value).toBe(true)
   }

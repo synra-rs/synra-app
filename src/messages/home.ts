@@ -1,5 +1,6 @@
 export const home = {
   title: 'Home',
+  loading: 'Loading activity…',
   empty: 'Tasks, transfers and received files will appear here.',
   workspace: {
     favorites: 'Favorite plugins',

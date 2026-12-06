@@ -17,12 +17,13 @@
         "title": "Synra",
         "width": 1100,
         "height": 720,
-        "minWidth": 1024,
-        "minHeight": 560,
+        "minWidth": 420,
+        "minHeight": 420,
         "resizable": true,
+        "zoomHotkeysEnabled": true,
         "center": true,
         "visible": false,
-        "decorations": false,
+        "decorations": true,
         "shadow": true
       }
     ],

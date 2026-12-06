@@ -1,76 +1,30 @@
 <template>
-  <AAlert type="error" show-icon :message="headline">
-    <template #description>
-      <!--
-        ★ The kernel's own explanation, when it wrote one.
-
-        A refusal carries a `code`, and that code's key names a *class* of failure — `invalid_argument` renders as
-        "Something in the request was not valid." — while the same code covers every different reason the kernel can
-        have for it. The reason itself is in `params.detail`/`params.reason`, and until this block existed the
-        interface dropped it: pairing wrote "the selected device has no discovery route" and the reader got the generic
-        sentence, with no way to tell one cause from another and nothing to act on.
-
-        Above the actions, because it explains them — "check the invitation" reads differently once you know it was
-        the device id that did not parse.
-      -->
-      <p v-if="detail" data-testid="error-detail" class="text-sm m-0 break-words">
-        {{ detail }}
-      </p>
-      <!--
-        The kernel's suggested actions, rendered rather than dropped (R33) — and rendered with antd's own buttons,
-        because a control is the component library's job (R51). The ones the interface cannot carry out yet are shown
-        as a direction rather than as a button that would do nothing.
-      -->
-      <!--
-        ★ `` is the same floor every other surface states
-          ([09 §3]): 44px where a finger is the pointer, antd's own 32px from `md` up. `size="small"` is 24px, so
-          these were the only controls in the interface a thumb could miss — on the one notice that appears when
-          something has already gone wrong.
-      -->
-      <div
-        v-if="actions.length > 0"
-        data-testid="error-actions"
-        class="pt-1 row flex-wrap gap-2"
-        :class="{ 'pt-2': detail }"
-      >
-        <template v-for="(action, index) in actions" :key="index">
-          <AButton v-if="to(action)" size="small" @click="router.push(to(action)!)">
-            {{ messages.actions[action.kind] }}
-          </AButton>
-          <AButton v-else-if="action.kind === 'retry'" size="small" type="primary" @click="emit('retry')">
-            {{ messages.actions.retry }}
-          </AButton>
-          <span v-else class="text-sm text-ink-dim">{{ messages.actions[action.kind] }}</span>
-        </template>
+  <div class="synra-feedback" data-tone="error" role="alert">
+    <div class="row gap-2 items-start">
+      <span class="i-carbon-warning-alt mt-0.5 shrink-0" aria-hidden="true" />
+      <div class="stack gap-2 min-w-0">
+        <strong>{{ headline }}</strong>
+        <p v-if="detail" data-testid="error-detail" class="text-sm m-0 break-words">
+          {{ detail }}
+        </p>
+        <div v-if="actions.length" data-testid="error-actions" class="synra-actions">
+          <template v-for="(action, index) in actions" :key="index">
+            <button v-if="to(action)" type="button" class="synra-button" @click="router.push(to(action)!)">
+              {{ messages.actions[action.kind] }}
+            </button>
+            <button v-else-if="action.kind === 'retry'" type="button" class="synra-button" @click="emit('retry')">
+              {{ messages.actions.retry }}
+            </button>
+            <span v-else class="text-sm">{{ messages.actions[action.kind] }}</span>
+          </template>
+        </div>
       </div>
-    </template>
-  </AAlert>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
-/**
- * The interface's error surface, in one place (R33, R34).
- *
- * # Why this is a component and not four paragraphs
- *
- * Every page can fail the same way — the kernel refuses a command — and a refusal carries `actions` the user is supposed
- * to be able to take. Four hand-written error paragraphs is four places to forget them; this is one place to get it
- * right, and the four pages then only decide *which* failures they show.
- *
- * # Why it is an `a-alert` and not a styled div
- *
- * Because it is a *control surface*: an error with buttons on it. R51 puts controls in the component library — and that
- * is what makes it look like the rest of the interface rather than like the one hand-rolled thing in it. Its colours are
- * not antd's defaults either: `type="error"` resolves to the theme's `danger` token through `synraAntdTheme()`.
- *
- * # What it deliberately does not show
- *
- * `error.code`. The host's `message` is a **key** (`error.bridgeFailed`), not a sentence, so the sentence is ours:
- * `messages.ts` renders it, and the code is left for the diagnostics page (R34 keeps words like "kernel", "snapshot"
- * and "refused" out of the interface).
- */
 import type { SuggestedAction } from '@synra/protocol'
-import { Alert as AAlert, Button as AButton } from 'ant-design-vue'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 

@@ -1,43 +1,16 @@
-<style scoped>
-.plugin-header-more {
-  position: relative;
-}
-
-.plugin-header-more-dot {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.35rem;
-  width: 0.5rem;
-  height: 0.5rem;
-  background: var(--synra-warning, #d97706);
-  border: 2px solid var(--synra-screen, #fff);
-  border-radius: 9999px;
-}
-</style>
-
 <template>
-  <section class="pb-4 stack gap-4 max-w-4xl min-w-0" data-page-width="narrow-workspace">
+  <section class="pb-6 stack gap-5 max-w-4xl min-w-0" data-page-width="narrow-workspace">
     <PageHeader :title="messages.plugins.title">
-      <ADropdown :trigger="['click']">
-        <AButton type="text" class="plugin-header-more synra-icon-button touch-row-action" :aria-label="messages.plugins.workflow.more" data-testid="plugins-more">
-          <template #icon>
-            <span class="i-carbon-overflow-menu-horizontal" aria-hidden="true" />
-            <span v-if="attentionCount" class="plugin-header-more-dot" aria-hidden="true" />
-          </template>
-        </AButton>
-        <template #overlay>
-          <AMenu @click="({ key }) => key === 'publishers' && (publishersOpen = true)">
-            <AMenu.Item key="publishers" data-testid="publishers-toggle">
-              {{ messages.plugins.publishers.manage(attentionCount) }}
-            </AMenu.Item>
-          </AMenu>
-        </template>
-      </ADropdown>
-      <AButton type="primary" size="small" class="touch-row-action" data-testid="install-toggle" @click="installOpen = true">
+      <button type="button" class="synra-button" :aria-label="messages.plugins.publishers.manage(attentionCount)" aria-haspopup="dialog" data-testid="publishers-toggle" @click="publishersOpen = true">
+        {{ messages.plugins.publishers.title }}
+        <span v-if="attentionCount" class="synra-pill" data-tone="warning" aria-hidden="true">{{ attentionCount }}</span>
+      </button>
+      <button type="button" data-variant="primary" class="synra-button" aria-haspopup="dialog" data-testid="install-toggle" @click="installOpen = true">
+        <span class="i-carbon-add" aria-hidden="true" />
         {{ messages.plugins.workflow.localInstall }}
-      </AButton>
+      </button>
     </PageHeader>
-    <div v-if="library.note" class="pb-3 border-b border-line stack gap-2" role="status">
+    <div v-if="library.note" class="synra-feedback stack gap-2" role="status">
       <p class="text-base m-0">
         {{ library.note }}
       </p>
@@ -55,49 +28,54 @@
     </DetailsButton>
     <div v-if="library.error && (category === 'installed' || targetId)" class="stack gap-2">
       <ErrorNotice :code="library.error.code" :detail="library.error.detail" :actions="library.error.actions?.filter(action => action.kind !== 'retry')" />
-      <AButton class="touch-row-action self-start" :loading="library.loading" :disabled="library.loading" @click="library.load()">
+      <button type="button" class="synra-button self-start" :aria-busy="library.loading" :disabled="library.loading" @click="library.load()">
         {{ messages.actions.retry }}
-      </AButton>
+      </button>
     </div>
-    <PageTabs :active-key="category" :aria-label="messages.plugins.title" data-testid="plugin-category" horizontal @change="selectCategory">
-      <ATabPane key="installed" :tab="messages.plugins.categories.installed" force-render>
+    <PageTabs :active-key="category" :label="messages.plugins.title" :items="categoryItems" data-testid="plugin-category" horizontal @change="selectCategory">
+      <template #installed>
         <div class="stack gap-3 min-w-0" data-testid="plugin-installed-view">
-          <AInput v-if="store.plugins.length" ref="filterInput" v-model:value="filter" class="sm:max-w-md" :aria-label="messages.plugins.filterPlaceholder" :placeholder="messages.plugins.filterPlaceholder" allow-clear>
-            <template #prefix>
-              <span class="i-carbon-search text-ink-dim" aria-hidden="true" />
-            </template>
-          </AInput>
+          <div v-if="store.plugins.length" class="row gap-2 min-w-0">
+            <input ref="filterInput" v-model="filter" type="search" class="synra-input max-w-md w-full" :aria-label="messages.plugins.filterPlaceholder" :placeholder="messages.plugins.filterPlaceholder">
+          </div>
           <template v-if="!store.plugins.length">
             <p v-if="!library.error && (library.loading || !store.hasSnapshot)" class="text-base text-ink-dim m-0" role="status">
               {{ messages.plugins.workflow.loading }}
             </p>
-            <AEmpty v-else-if="!library.error" :description="messages.plugins.empty">
-              <AButton class="touch-row-action" @click="openDiscovery">
+            <div v-else-if="!library.error" class="synra-empty">
+              <span class="i-carbon-application text-2xl text-ink-dim" aria-hidden="true" />
+              <p class="m-0">
+                {{ messages.plugins.empty }}
+              </p>
+              <button type="button" class="synra-button" @click="openDiscovery">
                 {{ messages.plugins.categories.discover }}
-              </AButton>
-            </AEmpty>
+              </button>
+            </div>
           </template>
-          <AEmpty v-else-if="!visiblePlugins.length" :description="messages.plugins.noMatch">
-            <AButton @click="filter = ''">
+          <div v-else-if="!visiblePlugins.length" class="synra-empty">
+            <p class="m-0" role="status">
+              {{ messages.plugins.noMatch }}
+            </p>
+            <button type="button" class="synra-button" @click="clearFilter">
               {{ messages.plugins.clearFilter }}
-            </AButton>
-          </AEmpty>
-          <div v-else class="border border-line rounded-surface bg-surface divide-line divide-y">
-            <PluginRow v-for="plugin in visiblePlugins" :key="plugin.pluginId" :plugin="plugin" :library="library" :attention="needsAttention(plugin.publisher)" @details="tab => showDetails(plugin.pluginId, tab)" @action="action => rowAction(plugin, action)" />
+            </button>
           </div>
+          <ul v-else class="synra-list border border-line rounded-surface bg-surface">
+            <PluginRow v-for="plugin in visiblePlugins" :key="plugin.pluginId" :plugin="plugin" :library="library" :attention="needsAttention(plugin.publisher)" @details="tab => showDetails(plugin.pluginId, tab)" @action="action => rowAction(plugin, action)" />
+          </ul>
         </div>
-      </ATabPane>
-      <ATabPane key="discover" :tab="messages.plugins.categories.discover" force-render>
+      </template>
+      <template #discover>
         <RegistryDiscover ref="discoverPanel" data-testid="plugin-discover-view" @installed="installed" @details="showDetails" />
-      </ATabPane>
+      </template>
     </PageTabs>
     <PluginDetail v-if="targetPlugin" :key="targetPlugin.pluginId" :plugin="targetPlugin" :library="library" :initial-tab="detailTab" @close="leaveTarget" @remove="removing = $event" />
     <div v-else-if="targetId && store.hasSnapshot && !library.loading && !library.error" class="stack gap-2 items-start" data-testid="plugin-target">
       <p class="text-base m-0">
         {{ messages.plugins.notFound(targetId) }}
-      </p><AButton @click="leaveTarget">
+      </p><button type="button" class="synra-button" @click="leaveTarget">
         {{ messages.plugins.showAll }}
-      </AButton>
+      </button>
     </div>
     <PluginInstallConsent v-if="consentPlugin" :plugin="consentPlugin" :library="library" @close="consentPluginId = ''" @approved="finishConsent" />
     <PluginRemoval v-if="removingPlugin" :plugin="removingPlugin" :library="library" @close="closeRemoval" />
@@ -111,18 +89,19 @@
 <script setup lang="ts">
 import type { InstallReport, PluginSnapshot } from '@synra/protocol'
 import type { PluginMenuAction } from '../features/plugins/menu'
-import { Button as AButton, Dropdown as ADropdown, Empty as AEmpty, Input as AInput, Menu as AMenu, TabPane as ATabPane } from 'ant-design-vue'
 import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DetailsButton from '../components/DetailsButton.vue'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageTabs from '../components/PageTabs.vue'
+import LocalInstallDialog from '../components/plugins/local-install-dialog.vue'
 import PluginInstallConsent from '../components/plugins/plugin-install-consent.vue'
 import PluginReload from '../components/plugins/plugin-reload.vue'
 import PluginRemoval from '../components/plugins/plugin-removal.vue'
 import PluginRow from '../components/plugins/plugin-row.vue'
 import PluginSync from '../components/plugins/plugin-sync.vue'
+import PublisherManager from '../components/plugins/publisher-manager.vue'
 import PublisherPrompt from '../components/plugins/publisher-prompt.vue'
 import RegistryDiscover from '../components/plugins/registry-discover.vue'
 import { usePluginLibrary } from '../features/plugins/library'
@@ -131,8 +110,6 @@ import { messages } from '../messages'
 import { usePluginsStore } from '../stores/plugins'
 
 const PluginDetail = defineAsyncComponent(() => import('../components/plugins/plugin-detail.vue'))
-const LocalInstallDialog = defineAsyncComponent(() => import('../components/plugins/local-install-dialog.vue'))
-const PublisherManager = defineAsyncComponent(() => import('../components/plugins/publisher-manager.vue'))
 
 const store = usePluginsStore()
 const library = usePluginLibrary(onRemoved)
@@ -145,7 +122,15 @@ const category = computed(() => route.query.category === 'discover'
 const filter = ref('')
 const installOpen = ref(false)
 const publishersOpen = ref(false)
-const filterInput = ref<{ focus: () => void }>()
+const filterInput = ref<HTMLInputElement>()
+const categoryItems = computed(() => [
+  { key: 'installed', label: messages.plugins.categories.installed },
+  { key: 'discover', label: messages.plugins.categories.discover }
+])
+function clearFilter(): void {
+  filter.value = ''
+  filterInput.value?.focus()
+}
 const discoverPanel = ref<InstanceType<typeof RegistryDiscover>>()
 const consentPluginId = ref('')
 const pendingPublisher = ref<{ id: string, fingerprint: string }>()

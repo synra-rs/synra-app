@@ -99,7 +99,7 @@ describe('the crash notice', () => {
     await show?.trigger('click')
     await flushPromises()
     expect(wrapper.text()).not.toContain(RECENT.message)
-    const drawer = document.querySelector('.ant-drawer-open')
+    const drawer = document.querySelector('dialog[open]')
     expect(drawer?.textContent).toContain(RECENT.message)
     expect(drawer?.textContent).toContain(RECENT.location)
     expect(dismissActiveDialog()).toBe(true)

@@ -36,33 +36,33 @@
     <p class="text-sm text-ink-dim m-0">
       {{ messages.transfers.prompt.detail }}
     </p>
-    <ACheckbox v-model:checked="always" :disabled="busy || answered">
-      {{ messages.transfers.prompt.always }}
-    </ACheckbox>
+    <label class="row gap-2 items-start">
+      <input v-model="always" type="checkbox" :disabled="busy || answered">
+      <span>{{ messages.transfers.prompt.always }}</span>
+    </label>
     <ErrorNotice v-if="replyError" :code="replyError.code" :actions="withoutRetry(replyError.actions)" />
     <div v-if="!answered" class="row flex-wrap gap-2">
-      <AButton type="primary" :loading="pending?.id === prompt.transferId && pending.accept" :disabled="busy" @click="answer(true)">
+      <button type="button" data-variant="primary" class="synra-button" :aria-busy="pending?.id === prompt.transferId && pending.accept" :disabled="busy" @click="answer(true)">
         {{ messages.transfers.prompt.accept }}
-      </AButton>
-      <AButton ref="rejectButton" :loading="pending?.id === prompt.transferId && !pending.accept" :disabled="busy" @click="answer(false)">
+      </button>
+      <button ref="rejectButton" type="button" class="synra-button" :aria-busy="pending?.id === prompt.transferId && !pending.accept" :disabled="busy" @click="answer(false)">
         {{ messages.transfers.prompt.reject }}
-      </AButton>
+      </button>
     </div>
     <p v-else class="text-sm text-ink-dim m-0" role="status">
       {{ messages.transfers.prompt.answered }}
     </p>
     <div class="stack gap-2">
       <ErrorNotice v-if="statusError" :code="statusError.code" :actions="withoutRetry(statusError.actions)" />
-      <AButton v-if="replyError || statusError || answered" :loading="reading" :disabled="busy || reading" @click="checkStatus">
+      <button v-if="replyError || statusError || answered" type="button" class="synra-button" :aria-busy="reading" :disabled="busy || reading" @click="checkStatus">
         {{ messages.transfers.prompt.checkStatus }}
-      </AButton>
+      </button>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import type { IpcError, SuggestedAction } from '@synra/protocol'
-import { Button as AButton, Checkbox as ACheckbox } from 'ant-design-vue'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { kernel } from '../app/kernel'
 import { messages } from '../messages'
@@ -84,7 +84,7 @@ const replyError = ref<IpcError>()
 const statusError = ref<IpcError>()
 const reading = ref(false)
 const panel = ref<HTMLElement>()
-const rejectButton = ref<InstanceType<typeof AButton>>()
+const rejectButton = ref<HTMLButtonElement>()
 let disposed = false
 
 function withoutRetry(actions?: readonly SuggestedAction[]): readonly SuggestedAction[] {
@@ -103,7 +103,7 @@ watch(() => prompt.value?.transferId, (id) => {
         if (busy.value)
           panel.value?.focus()
         else
-          rejectButton.value?.$el?.focus()
+          rejectButton.value?.focus()
       }
     })
   }

@@ -2,23 +2,23 @@
   <AppDialog :open="visible" :width="640" :title="plugin.title" :closable="canClose" :mask-closable="canClose" :keyboard="canClose" drawer @cancel="close" @closed="finishClose">
     <div class="stack gap-4">
       <div class="row-between flex-wrap gap-2">
-        <span class="text-base text-ink-dim">{{ messages.plugins.states[plugin.state as keyof typeof messages.plugins.states] ?? plugin.state }}</span>
-        <div class="row gap-2">
-          <AButton v-if="canOpenPlugin(plugin)" type="primary" :loading="operation === 'open'" :disabled="busy" @click="library.open(plugin)">
+        <span class="synra-pill">{{ messages.plugins.states[plugin.state as keyof typeof messages.plugins.states] ?? plugin.state }}</span>
+        <div class="row flex-wrap gap-2">
+          <button v-if="canOpenPlugin(plugin)" type="button" data-variant="primary" class="synra-button" :aria-busy="operation === 'open'" :disabled="(busy) || (operation === 'open')" @click="library.open(plugin)">
             {{ messages.plugins.openAction }}
-          </AButton>
-          <AButton v-else-if="plugin.state === 'disabled'" type="primary" :loading="operation === 'toggle'" :disabled="busy" @click="library.toggle(plugin, true)">
+          </button>
+          <button v-else-if="plugin.state === 'disabled'" type="button" data-variant="primary" class="synra-button" :aria-busy="operation === 'toggle'" :disabled="(busy) || (operation === 'toggle')" @click="library.toggle(plugin, true)">
             {{ messages.plugins.workflow.enableAction }}
-          </AButton>
-          <AButton v-if="plugin.hasUi" type="text" class="synra-icon-button touch-row-action" :aria-label="favoriteLabel" :title="favoriteLabel" :aria-pressed="isFavorite" @click="favorites.toggle(plugin.pluginId)">
+          </button>
+          <button v-if="plugin.hasUi" type="button" data-variant="quiet" class="synra-button synra-icon-button" :aria-label="favoriteLabel" :title="favoriteLabel" :aria-pressed="isFavorite" @click="favorites.toggle(plugin.pluginId)">
             <span :class="isFavorite ? 'i-carbon-star-filled' : 'i-carbon-star'" aria-hidden="true" />
-          </AButton>
+          </button>
           <PluginActionMenu :plugin="plugin" :disabled="busy" @action="action" />
         </div>
       </div>
       <ErrorNotice v-if="library.errors[plugin.pluginId]" :code="library.errors[plugin.pluginId]!.code" :detail="library.errors[plugin.pluginId]!.detail" :actions="library.errors[plugin.pluginId]!.actions" />
-      <ATabs v-model:active-key="tab">
-        <ATabPane key="overview" :tab="messages.plugins.workflow.overview">
+      <PageTabs v-model:active-key="tab" :items="detailItems" :label="plugin.title" horizontal>
+        <template #overview>
           <div v-if="plugin.state !== 'disabled' && plugin.state !== 'awaiting_consent'" class="mb-4 pb-3 border-b border-line row-between gap-3 min-h-11">
             <span class="text-base">{{ messages.plugins.enableLabel(plugin.title) }}</span>
             <PluginEnableSwitch :plugin="plugin" :library="library" />
@@ -27,17 +27,17 @@
           <p v-if="plugin.hybrid" class="text-sm text-ink-dim mb-0 mt-3">
             {{ messages.plugins.workflow.peerSetup }}
           </p>
-          <AButton v-if="plugin.state === 'faulted'" class="mt-4" :disabled="busy" @click="library.retry(plugin)">
+          <button v-if="plugin.state === 'faulted'" type="button" class="synra-button mt-4" :disabled="busy" @click="library.retry(plugin)">
             {{ messages.plugins.retry }}
-          </AButton>
-        </ATabPane>
-        <ATabPane key="permissions" :tab="messages.plugins.workflow.permissions">
+          </button>
+        </template>
+        <template #permissions>
           <PluginPermissions :plugin="plugin" />
-        </ATabPane>
-        <ATabPane key="audit" :tab="messages.plugins.audit.title">
+        </template>
+        <template #audit>
           <PluginAudit :plugin-id="plugin.pluginId" :active="tab === 'audit'" />
-        </ATabPane>
-      </ATabs>
+        </template>
+      </PageTabs>
     </div>
   </AppDialog>
   <PluginSync ref="sync" triggerless :plugin="plugin" :operations="library.operations" />
@@ -49,7 +49,6 @@
 import type { PluginSnapshot } from '@synra/protocol'
 import type { PluginLibrary } from '../../features/plugins/library'
 import type { PluginMenuAction } from '../../features/plugins/menu'
-import { Button as AButton, TabPane as ATabPane, Tabs as ATabs } from 'ant-design-vue'
 import { computed, ref, watch } from 'vue'
 import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { canOpenPlugin } from '../../features/plugins/availability'
@@ -57,6 +56,7 @@ import { messages } from '../../messages'
 import { useFavoritePluginsStore } from '../../stores/favorite-plugins'
 import AppDialog from '../AppDialog.vue'
 import ErrorNotice from '../ErrorNotice.vue'
+import PageTabs from '../PageTabs.vue'
 import PluginActionMenu from './plugin-action-menu.vue'
 import PluginAudit from './plugin-audit.vue'
 import PluginEnableSwitch from './plugin-enable-switch.vue'
@@ -73,6 +73,11 @@ const isFavorite = computed(() => favorites.ids.includes(props.plugin.pluginId))
 const favoriteLabel = computed(() => isFavorite.value
   ? messages.plugins.workflow.unfavorite
   : messages.plugins.workflow.favorite)
+const detailItems = computed(() => [
+  { key: 'overview', label: messages.plugins.workflow.overview },
+  { key: 'permissions', label: messages.plugins.workflow.permissions },
+  { key: 'audit', label: messages.plugins.audit.title }
+])
 const tab = ref(props.initialTab || 'overview')
 watch(() => props.initialTab, value => tab.value = value || 'overview')
 const reloading = ref(false)

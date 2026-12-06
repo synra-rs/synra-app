@@ -62,7 +62,6 @@ export const settings = {
     theme: 'Theme'
   },
   /** Why the theme row has no control, where a control would be. */
-  themeFixed: 'Dark appearance',
   /**
    * The devices this one accepts files from without asking. The list is the consequence of a choice made at the prompt,
    * and removing a row here is how that choice is taken back.
@@ -103,6 +102,18 @@ export const settings = {
   },
   /** What a user sends when something is wrong, and the two optional sections that need a decision. */
   diagnostics: {
+    deviceLabels: {
+      userAgent: 'User agent',
+      platform: 'Platform',
+      language: 'Language',
+      viewport: 'Viewport',
+      screen: 'Screen',
+      touchPoints: 'Touch points',
+      tauri: 'Tauri runtime',
+      online: 'Online',
+      yes: 'Yes',
+      no: 'No'
+    },
     title: 'Diagnostics',
     deviceTitle: 'Device information',
     deviceDetail: 'Runtime and display information collected from this app session.',

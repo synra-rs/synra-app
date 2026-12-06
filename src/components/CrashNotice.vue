@@ -1,56 +1,44 @@
 <template>
-  <!--
-    ★ The prompt 18 §7.3 asks for, at the root so it is visible on every page. It is a banner rather than a modal:
-    the app is usable — safe mode has already decided not to load plugins — and a modal would make the user answer before
-    they can read the plugins page that explains what happened.
-  -->
-  <AAlert
-    v-if="notices.length > 0"
-    type="warning"
-    show-icon
-    :message="messages.crash.title"
-    class="mb-4"
-  >
-    <template #description>
-      <div class="stack gap-2">
-        <span>{{ messages.crash.detail(notices.length) }}</span>
+  <section v-if="notices.length" class="synra-feedback mb-4 stack gap-2" data-tone="warning" aria-labelledby="crash-notice-title">
+    <strong id="crash-notice-title">{{ messages.crash.title }}</strong>
+    <div class="stack gap-2">
+      <span>{{ messages.crash.detail(notices.length) }}</span>
 
-        <span v-if="bundlePath" class="text-sm text-ink-dim font-mono">{{ bundlePath }}</span>
-        <!-- What the file holds, next to where it went: a bundle that silently left a section out reads as complete. -->
-        <template v-if="bundleSections">
-          <span class="text-sm text-ink-dim">{{ messages.crash.bundleIncluded(bundleSections.included.join('; ')) }}</span>
-          <span v-if="bundleSections.excluded.length > 0" class="text-sm text-ink-dim">
-            {{ messages.crash.bundleExcluded(bundleSections.excluded.join('; ')) }}
-          </span>
-        </template>
-        <span v-if="failure" class="text-error text-sm">{{ failure }}</span>
+      <span v-if="bundlePath" class="text-sm text-ink-dim font-mono">{{ bundlePath }}</span>
+      <!-- What the file holds, next to where it went: a bundle that silently left a section out reads as complete. -->
+      <template v-if="bundleSections">
+        <span class="text-sm text-ink-dim">{{ messages.crash.bundleIncluded(bundleSections.included.join('; ')) }}</span>
+        <span v-if="bundleSections.excluded.length > 0" class="text-sm text-ink-dim">
+          {{ messages.crash.bundleExcluded(bundleSections.excluded.join('; ')) }}
+        </span>
+      </template>
+      <span v-if="failure" class="text-error text-sm">{{ failure }}</span>
 
-        <div class="row flex-wrap gap-2">
-          <DetailsButton :title="messages.settings.diagnostics.crashesTitle" :label="messages.crash.showDetails">
-            <ul class="m-0 p-0 stack gap-3">
-              <li
-                v-for="report in notices"
-                :key="`${report.atMs}-${report.location ?? ''}`"
-                class="text-sm stack gap-1"
-              >
-                <span class="text-ink-dim font-mono">
-                  {{ formatDateTime(report.atMs) }} · {{ report.version }}
-                </span>
-                <span>{{ report.message ?? messages.crash.noMessage }}</span>
-                <span v-if="report.location" class="text-ink-dim font-mono break-all">{{ report.location }}</span>
-              </li>
-            </ul>
-          </DetailsButton>
-          <AButton size="small" :loading="exporting" @click="exportBundle">
-            {{ messages.crash.exportBundle }}
-          </AButton>
-          <AButton size="small" type="primary" :loading="dismissing" @click="dismiss">
-            {{ messages.crash.ignore }}
-          </AButton>
-        </div>
+      <div class="row flex-wrap gap-2">
+        <DetailsButton :title="messages.settings.diagnostics.crashesTitle" :label="messages.crash.showDetails">
+          <ul class="m-0 p-0 stack gap-3">
+            <li
+              v-for="report in notices"
+              :key="`${report.atMs}-${report.location ?? ''}`"
+              class="text-sm stack gap-1"
+            >
+              <span class="text-ink-dim font-mono">
+                {{ formatDateTime(report.atMs) }} · {{ report.version }}
+              </span>
+              <span>{{ report.message ?? messages.crash.noMessage }}</span>
+              <span v-if="report.location" class="text-ink-dim font-mono break-all">{{ report.location }}</span>
+            </li>
+          </ul>
+        </DetailsButton>
+        <button type="button" class="synra-button" :aria-busy="exporting" :disabled="exporting" @click="exportBundle">
+          {{ messages.crash.exportBundle }}
+        </button>
+        <button type="button" class="synra-button" :aria-busy="dismissing" :disabled="dismissing" @click="dismiss">
+          {{ messages.crash.ignore }}
+        </button>
       </div>
-    </template>
-  </AAlert>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -70,7 +58,6 @@
  * skip the prompt and load plugins again; hiding the banner locally would bring it back next launch.
  */
 import type { CrashReport, DiagExportResult } from '@synra/protocol'
-import { Alert as AAlert, Button as AButton } from 'ant-design-vue'
 import { onMounted, ref } from 'vue'
 import { kernel } from '../app/kernel'
 

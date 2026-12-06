@@ -51,12 +51,12 @@
       </template>
       <ErrorNotice v-if="error" :code="error.code" :detail="error.detail" :actions="error.actions?.filter(action => action.kind !== 'retry')" />
       <div class="row gap-2 justify-end">
-        <AButton v-if="error && !preview" :loading="loading" @click="load">
+        <button v-if="error && !preview" type="button" class="synra-button" :aria-busy="loading" :disabled="loading" @click="load">
           {{ messages.actions.retry }}
-        </AButton>
-        <AButton type="primary" :disabled="!preview || loading" :loading="installing" @click="install">
+        </button>
+        <button type="button" data-variant="primary" class="synra-button" :disabled="(!preview || loading) || (installing)" :aria-busy="installing" @click="install">
           {{ messages.plugins.installAction }}
-        </AButton>
+        </button>
       </div>
     </div>
   </AppDialog>
@@ -65,7 +65,6 @@
 <script setup lang="ts">
 import type { InstallPreviewDto, InstallReport } from '@synra/protocol'
 import type { Failure } from '../../features/plugins/actions'
-import { Button as AButton } from 'ant-design-vue'
 import { onScopeDispose, ref, watch } from 'vue'
 import { kernel } from '../../app/kernel'
 import { useAnimatedDialog } from '../../composables/use-animated-dialog'

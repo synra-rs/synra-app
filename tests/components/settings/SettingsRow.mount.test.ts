@@ -64,7 +64,7 @@ describe('settings row', () => {
     })
     const message = wrapper.get('.feedback')
     const row = message.element.parentElement
-    expect(row?.className).toContain('col-span-full')
+    expect(row?.classList.contains('settings-feedback-slot')).toBe(true)
     wrapper.unmount()
   })
 
@@ -73,7 +73,7 @@ describe('settings row', () => {
       props: { label: 'Policy' }
     })
     // Two columns only: the label column and the control column.
-    expect(wrapper.findAll('.col-span-full')).toHaveLength(0)
+    expect(wrapper.findAll('.settings-feedback-slot')).toHaveLength(0)
     wrapper.unmount()
   })
 })

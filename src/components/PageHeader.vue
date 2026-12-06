@@ -1,9 +1,9 @@
 <template>
-  <header class="row-between gap-2 min-h-11 min-w-0 sm:gap-3">
-    <h1 class="text-lg leading-tight font-semibold m-0 flex-1 min-w-0">
+  <header class="app-heading">
+    <h1>
       {{ title }}
     </h1>
-    <div v-if="$slots.default || showSearch" class="row flex-wrap gap-2 min-w-0 justify-end">
+    <div v-if="$slots.default || showSearch" class="app-heading__actions synra-actions">
       <slot />
       <SearchEntryButton v-if="showSearch" />
     </div>
