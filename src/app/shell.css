@@ -50,6 +50,11 @@ body,
   outline: none;
 }
 
+.app-content:focus-visible {
+  outline: 2px solid var(--synra-primary);
+  outline-offset: -2px;
+}
+
 .app-content__inner {
   max-width: 75rem;
   margin-inline: auto;

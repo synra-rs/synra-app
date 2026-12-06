@@ -10,6 +10,21 @@ const synra = synraConfig({ preflight: 'app' })
 
 export default defineConfig({
   ...synra,
+  theme: {
+    font: {
+      sans: 'var(--synra-font-sans)',
+      mono: 'var(--synra-font-mono)'
+    },
+    text: {
+      'xs': { fontSize: '0.75rem' },
+      'sm': { fontSize: 'var(--synra-font-caption)' },
+      'base': { fontSize: 'var(--synra-font-body)' },
+      'md': { fontSize: '1rem' },
+      'lg': { fontSize: '1.25rem' },
+      'xl': { fontSize: '1.625rem' },
+      '2xl': { fontSize: '2.125rem' }
+    }
+  },
   presets: [
     presetWind4({
       dark: 'class',
