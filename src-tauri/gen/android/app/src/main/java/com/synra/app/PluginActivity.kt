@@ -8,8 +8,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 
 /** Host navigation lives outside plugin HTML and survives a broken or loading plugin page. */
 class PluginActivity : TauriActivity() {
@@ -17,6 +15,7 @@ class PluginActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    window.reserveSynraSafeArea()
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() = finish()
     })
@@ -51,13 +50,6 @@ class PluginActivity : TauriActivity() {
       ))
       container.addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
       parent.addView(container, index, layout)
-      ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
-        val safeArea = insets.getInsets(WindowInsetsCompat.Type.systemBars()
-          or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-        view.setPadding(safeArea.left, safeArea.top, safeArea.right, safeArea.bottom)
-        WindowInsetsCompat.CONSUMED
-      }
-      ViewCompat.requestApplyInsets(container)
     }
   }
 
