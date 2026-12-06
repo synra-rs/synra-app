@@ -11,8 +11,9 @@
   inset-inline-end: 0;
   display: grid;
   inline-size: min(15rem, calc(100vw - 2rem));
-  max-block-size: min(23rem, 68dvh);
+  max-block-size: min(23rem, 68dvh, var(--plugin-menu-space, 68dvh));
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.25rem;
   overflow-wrap: anywhere;
   border: 1px solid var(--synra-line);
@@ -23,6 +24,13 @@
 
 .plugin-menu-popup.opens-up {
   inset-block: auto calc(100% + 0.375rem);
+}
+
+.plugin-menu-popup.in-flow {
+  position: static;
+  inline-size: min(15rem, calc(100vw - max(1.25rem, env(safe-area-inset-left)) - max(1.25rem, env(safe-area-inset-right)) - 2px));
+  max-block-size: none;
+  margin-block-start: 0.375rem;
 }
 
 .plugin-menu-group {
@@ -49,7 +57,7 @@
       <span v-if="!compact">{{ messages.plugins.workflow.more }}</span>
       <span :class="compact ? 'i-carbon-overflow-menu-horizontal' : 'i-carbon-chevron-down'" aria-hidden="true" />
     </button>
-    <div v-if="open" :id="menuId" ref="menu" class="plugin-menu-popup" :class="{ 'opens-up': opensUp }" role="menu" :aria-labelledby="triggerId">
+    <div v-if="open" :id="menuId" ref="menu" class="plugin-menu-popup" :class="{ 'opens-up': opensUp, 'in-flow': inFlow }" :style="{ '--plugin-menu-space': drawerSpace }" role="menu" :aria-labelledby="triggerId">
       <div v-for="(group, index) in groups" :key="index" class="plugin-menu-group" role="group">
         <button v-for="item in group" :key="item.key" type="button" role="menuitem" tabindex="-1" class="synra-button plugin-menu-item" :data-variant="item.key === 'remove' ? 'danger' : 'quiet'" @click="selectAction(item.key)">
           {{ item.label }}
@@ -79,6 +87,8 @@ const trigger = ref<HTMLButtonElement>()
 const menu = ref<HTMLElement>()
 const open = ref(false)
 const opensUp = ref(false)
+const inFlow = ref(false)
+const drawerSpace = ref<string>()
 const groups = computed<MenuItem[][]>(() => {
   const { plugin, compact } = props
   const navigation: MenuItem[] = compact
@@ -126,13 +136,34 @@ function items() {
 async function openMenu(last = false): Promise<void> {
   if (props.disabled)
     return
+  opensUp.value = false
+  inFlow.value = false
+  drawerSpace.value = undefined
   open.value = true
   await nextTick()
   if (!open.value || !trigger.value || !menu.value)
     return
   const box = trigger.value.getBoundingClientRect()
-  const spaceBelow = window.innerHeight - box.bottom
-  opensUp.value = spaceBelow < menu.value.offsetHeight && box.top > spaceBelow
+  const drawerBody = trigger.value.closest('.app-dialog--bottom .app-dialog__body')
+  if (drawerBody) {
+    // The drawer and anchor move together during entry. Its scrollport clips the absolute menu.
+    const clip = drawerBody.getBoundingClientRect()
+    const gap = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.375
+    const above = box.top - clip.top - gap
+    const below = clip.bottom - box.bottom - gap
+    opensUp.value = below < menu.value.offsetHeight && above > below
+    const room = Math.floor(opensUp.value ? above : below)
+    // In a short drawer, let its body scroll through the actions as part of the page.
+    inFlow.value = room < (items()[0]?.offsetHeight ?? 0) * 2 + gap
+    drawerSpace.value = `${Math.max(0, room)}px`
+    await nextTick()
+  }
+  else {
+    const spaceBelow = window.innerHeight - box.bottom
+    opensUp.value = spaceBelow < menu.value.offsetHeight && box.top > spaceBelow
+  }
+  if (!open.value)
+    return
   items().at(last
     ? -1
     : 0)?.focus()
