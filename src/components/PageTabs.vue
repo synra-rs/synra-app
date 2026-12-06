@@ -49,6 +49,32 @@
   min-width: 0;
 }
 
+.page-tabs--scroll-panels {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.page-tabs--scroll-panels.page-tabs--vertical {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.page-tabs--scroll-panels .page-tabs__panels {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.page-tabs--scroll-panels .page-tabs__panel {
+  flex: 1;
+  min-height: 0;
+  padding-block-end: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
 @media (any-pointer: coarse) {
   .page-tabs__bar button {
     min-height: 2.75rem;
@@ -57,7 +83,7 @@
 </style>
 
 <template>
-  <div class="page-tabs" :class="{ 'page-tabs--vertical': vertical }">
+  <div class="page-tabs" :class="{ 'page-tabs--vertical': vertical, 'page-tabs--scroll-panels': scrollPanels }">
     <label v-if="compact" class="page-tabs__picker">
       <span>{{ compactPicker?.label }}</span>
       <select class="synra-input" :value="activeKey" @change="selectCompact">
@@ -96,8 +122,10 @@
         v-show="item.key === activeKey"
         :id="panelId(item.key)"
         :key="item.key"
+        class="page-tabs__panel"
         :role="compact ? undefined : 'tabpanel'"
         :aria-labelledby="compact ? undefined : tabId(item.key)"
+        :tabindex="scrollPanels ? 0 : undefined"
       >
         <slot v-if="mounted.has(item.key)" :name="item.key" />
       </section>
@@ -115,6 +143,7 @@ const props = defineProps<{
   horizontal?: boolean
   label?: string
   compactPicker?: { label: string }
+  scrollPanels?: boolean
 }>()
 const emit = defineEmits<{ 'change': [key: string], 'update:activeKey': [key: string] }>()
 const layout = useViewportLayout()

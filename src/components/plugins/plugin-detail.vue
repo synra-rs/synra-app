@@ -1,6 +1,30 @@
+<style scoped>
+:global(.plugin-detail-dialog .app-dialog__body) {
+  display: flex;
+  flex-direction: column;
+  padding-block-end: 0;
+  overflow: hidden;
+  overflow: clip;
+}
+
+:global(.plugin-detail-dialog.app-dialog--bottom .app-dialog__panel) {
+  height: min(44rem, calc(100vh - 1.5rem));
+  height: min(44rem, calc(100dvh - 1.5rem));
+}
+
+.plugin-detail-content {
+  flex: 1;
+  min-height: 0;
+}
+
+.plugin-detail-content > :not(.page-tabs) {
+  flex-shrink: 0;
+}
+</style>
+
 <template>
-  <AppDialog :open="visible" :width="640" :title="plugin.title" :closable="canClose" :mask-closable="canClose" :keyboard="canClose" drawer @cancel="close" @closed="finishClose">
-    <div class="stack gap-4">
+  <AppDialog :open="visible" :width="640" :title="plugin.title" :closable="canClose" :mask-closable="canClose" :keyboard="canClose" dialog-class="plugin-detail-dialog" drawer @cancel="close" @closed="finishClose">
+    <div class="plugin-detail-content stack gap-4">
       <div class="row-between flex-wrap gap-2">
         <span class="synra-pill">{{ messages.plugins.states[plugin.state as keyof typeof messages.plugins.states] ?? plugin.state }}</span>
         <div class="row flex-wrap gap-2">
@@ -17,7 +41,7 @@
         </div>
       </div>
       <ErrorNotice v-if="library.errors[plugin.pluginId]" :code="library.errors[plugin.pluginId]!.code" :detail="library.errors[plugin.pluginId]!.detail" :actions="library.errors[plugin.pluginId]!.actions" />
-      <PageTabs v-model:active-key="tab" :items="detailItems" :label="plugin.title" horizontal>
+      <PageTabs v-model:active-key="tab" :items="detailItems" :label="plugin.title" horizontal scroll-panels>
         <template #overview>
           <div v-if="plugin.state !== 'disabled' && plugin.state !== 'awaiting_consent'" class="mb-4 pb-3 border-b border-line row-between gap-3 min-h-11">
             <span class="text-base">{{ messages.plugins.enableLabel(plugin.title) }}</span>
