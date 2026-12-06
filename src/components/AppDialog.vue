@@ -98,6 +98,7 @@ const drag = useBottomSheetDrag('.app-dialog', () => canInteract() && bottomShee
 const { dragging, offset, stopTracking, resetDrag } = drag
 const motion = useDialogMotion(() => scrim.value)
 let returnFocus: HTMLElement | undefined
+let returnSurface: HTMLDialogElement | null = null
 let beganOnBackdrop = false
 let compositionEscape = false
 let legacyLayer: ReturnType<typeof createLegacyDialogLayer> | undefined
@@ -138,6 +139,9 @@ watch([
         ? active
         : undefined
       if (typeof node.showModal === 'function') {
+        returnSurface = returnFocus?.closest<HTMLDialogElement>('dialog[open]') ?? (props.overDrawer
+          ? document.querySelector('dialog[open][data-presented]')
+          : null)
         node.showModal()
         if (props.drawerAutofocus)
           heading.value?.focus({ preventScroll: true })
@@ -187,6 +191,8 @@ function showFallback(node: HTMLDialogElement): void {
 function closeDialog(node: HTMLDialogElement): void {
   const previous = returnFocus
   returnFocus = undefined
+  const underlay = returnSurface
+  returnSurface = null
   if (legacyLayer) {
     fallback.value = false
     node.removeAttribute('open')
@@ -196,12 +202,12 @@ function closeDialog(node: HTMLDialogElement): void {
   else {
     node.close()
     const active = document.activeElement
-    if ((active === document.body || node.contains(active)) && previous?.isConnected) {
-      previous.focus({ preventScroll: true })
-      if (document.activeElement === document.body) {
-        const underlay = previous.closest('dialog[open]')
-        underlay?.querySelector<HTMLElement>('.app-dialog__title, .app-dialog__body')?.focus({ preventScroll: true })
-      }
+    if (active === document.body || node.contains(active)) {
+      if (previous?.isConnected)
+        previous.focus({ preventScroll: true })
+      const restored = document.activeElement
+      if ((restored === document.body || node.contains(restored)) && underlay?.hasAttribute('open'))
+        underlay.querySelector<HTMLElement>('.app-dialog__title, .app-dialog__body')?.focus({ preventScroll: true })
     }
   }
 }

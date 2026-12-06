@@ -59,6 +59,32 @@ it('dismisses from the inspector backdrop and returns focus to its trigger', asy
   }
 })
 
+it('returns focus to the open drawer when the overlaid dialog has no focused opener', async () => {
+  const drawer = mount(AppDialog, {
+    props: { open: true, drawer: true, title: 'Plugin details' },
+    attachTo: document.body
+  })
+  const sync = mount(AppDialog, {
+    props: { open: false, overDrawer: true, title: 'Sync plugin' },
+    attachTo: document.body
+  })
+  try {
+    await flushPromises()
+    const heading = document.querySelector<HTMLElement>('dialog[open] .app-dialog__title')!
+    heading.blur()
+    expect(document.activeElement).toBe(document.body)
+    await sync.setProps({ open: true })
+    await flushPromises()
+    await sync.setProps({ open: false })
+    await finishDialogExit(sync, 'Sync plugin')
+    expect(document.activeElement).toBe(heading)
+  }
+  finally {
+    sync.unmount()
+    drawer.unmount()
+  }
+})
+
 it('uses a named mobile sheet and prevents dismissal while the operation is busy', async () => {
   const matchMedia = window.matchMedia
   const mock = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
