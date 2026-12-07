@@ -1,7 +1,7 @@
 <style src="./app/shell.css"></style>
 
 <template>
-  <div class="screen" :data-layout="layout.size" :data-navigation="layout.navigation" :class="{ 'mobile-host': environment?.kind === 'mobile' }">
+  <div class="screen" :data-layout="layout.size" :data-navigation="layout.navigation" :data-keyboard-occluded="keyboardOccluded || undefined" :class="{ 'mobile-host': environment?.kind === 'mobile' }">
     <TransferPrompt />
     <PairingPrompt />
     <InputPrompt />
@@ -30,6 +30,7 @@ import { locale, watchSystemLocale } from './app/locale'
 import { useNetworkStatus } from './app/network'
 import { openSearchKey } from './app/search-entry'
 import { useHostBack } from './app/use-host-back'
+import { useKeyboardOcclusion } from './app/use-keyboard-occlusion'
 import { useViewportLayout } from './app/viewport'
 import AppNavigation from './components/AppNavigation.vue'
 import CrashNotice from './components/CrashNotice.vue'
@@ -56,6 +57,7 @@ provide(openSearchKey, trigger => searchPalette.value?.show(trigger))
 const environment = computed(() => hostEnvironment(window, devices.identity?.platform))
 provide(hostEnvironmentKey, environment)
 const layout = useViewportLayout()
+const keyboardOccluded = useKeyboardOcclusion(() => environment.value?.kind === 'mobile')
 let stopStartup: (() => void) | undefined
 
 watch(locale, value => document.documentElement.lang = value, { immediate: true })

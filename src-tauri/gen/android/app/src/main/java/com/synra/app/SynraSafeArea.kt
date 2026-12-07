@@ -8,15 +8,17 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
+import androidx.core.view.doOnPreDraw
 
 /** Fit the Activity's content frame so Wry's WebView and native plugin controls share its bounds. */
-internal fun AppCompatActivity.reserveSynraSafeArea() {
+internal fun AppCompatActivity.reserveSynraSafeArea(onKeyboardVisibilityChanged: (Boolean) -> Unit = {}) {
   // Use the Activity lookup so AppCompat installs its content frame before we attach the listener.
   val content = findViewById<View>(android.R.id.content)
   val bars = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
   val keyboard = WindowInsetsCompat.Type.ime()
   val bottomGestures = WindowInsetsCompat.Type.mandatorySystemGestures()
   var latest: WindowInsetsCompat? = null
+  var keyboardVisible = false
 
   fun updatePadding() {
     if (content.width == 0 || content.height == 0) return
@@ -32,6 +34,16 @@ internal fun AppCompatActivity.reserveSynraSafeArea() {
     val system = ViewCompat.getRootWindowInsets(content) ?: latest
     val stableBars = system?.getInsetsIgnoringVisibility(bars) ?: Insets.NONE
     val ime = system?.getInsets(keyboard) ?: Insets.NONE
+    val hasDockedKeyboard = ime.bottom > 0
+    if (keyboardVisible != hasDockedKeyboard) {
+      keyboardVisible = hasDockedKeyboard
+      if (hasDockedKeyboard) {
+        onKeyboardVisibilityChanged(true)
+      } else {
+        // Restore navigation after the WebView has its full layout again.
+        content.doOnPreDraw { if (!keyboardVisible) onKeyboardVisibilityChanged(false) }
+      }
+    }
     val gestureBottom = system?.getInsets(bottomGestures)?.bottom ?: 0
     val reported = Insets.max(stableBars, Insets.max(ime, Insets.of(0, 0, 0, gestureBottom)))
     val padding = remainingSafeArea(reported, windowBounds.outside(bounds), bounds.outside(visibleFrame))

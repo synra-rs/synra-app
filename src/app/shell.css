@@ -31,6 +31,11 @@ body,
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
 }
 
+.screen[data-keyboard-occluded] .app-navigation--bottom,
+:root[data-synra-ime-visible] .app-navigation--bottom {
+  display: none;
+}
+
 .screen.mobile-host {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
