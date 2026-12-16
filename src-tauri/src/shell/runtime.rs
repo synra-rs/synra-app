@@ -72,6 +72,7 @@ pub fn run_window() -> Result<(), String> {
 /// The event bridge and the pairing watcher both live for the process; they are not the listener, whose token is managed
 /// separately because it is created after this value, and not discovery, whose token lives in `AppState`.
 pub(super) struct Background {
+    pub(super) bridge: synra_core::bus::SubscriberId,
     pub(super) cancels: Vec<synra_core::supervisor::Cancellation>,
 }
 
@@ -82,12 +83,16 @@ fn stop_background(app: &tauri::AppHandle) {
     {
         cancel.cancel();
     }
+    let state = app.try_state::<std::sync::Arc<AppState>>();
     if let Some(background) = app.try_state::<Background>() {
+        if let Some(state) = &state {
+            state.events.unsubscribe(background.bridge);
+        }
         for cancel in &background.cancels {
             cancel.cancel();
         }
     }
-    if let Some(state) = app.try_state::<std::sync::Arc<AppState>>() {
+    if let Some(state) = state {
         state.ui_sessions.revoke_all();
         state.uploads.close();
         if !state.input.shutdown() {

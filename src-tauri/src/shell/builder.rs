@@ -105,12 +105,8 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             // ★ The event bridge, started before the state is moved into the window. It holds a clone of the bus, so a
             // command that publishes later finds a subscriber waiting — a bridge started after the first command would
             // miss exactly the event that command raised.
-            let bridge_cancel = synra_core::supervisor::Cancellation::new();
-            crate::events::spawn(
-                app.handle().clone(),
-                std::sync::Arc::clone(&state.events),
-                &bridge_cancel,
-            );
+            let bridge =
+                crate::events::spawn(app.handle().clone(), std::sync::Arc::clone(&state.events));
             let state = std::sync::Arc::new(state);
             commands::plugin_ui::bind_custom_events(&state);
             {
@@ -211,15 +207,13 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
                     eprintln!("synra: the global shortcut could not be registered: {error}");
                 }
             }
-            // The bridge and the pairing watcher are the two threads that outlive the window but own no socket; their
-            // tokens go in one value so the shutdown does not have to remember a second place. The retry loop's token
-            // belongs in the same list: it sleeps between attempts, and nothing else would tell it the process is leaving.
+            // Keep the bus subscription alongside the cancellation tokens for the sleeping workers.
             let devices_pairing_cancel = synra_core::supervisor::Cancellation::new();
             let resume_cancel = synra_core::supervisor::Cancellation::new();
             let updates_cancel = synra_core::supervisor::Cancellation::new();
             app.manage(Background {
+                bridge,
                 cancels: vec![
-                    bridge_cancel,
                     devices_pairing_cancel.clone(),
                     resume_cancel.clone(),
                     updates_cancel.clone(),

@@ -15,9 +15,8 @@
 //!
 //! # Why a thread rather than an async task
 //!
-//! Because the bus is a **poll** (`take` answers `None` when nothing is waiting), and a window has one of these for its
-//! whole life. A thread that sleeps 20 ms between empty reads costs nothing a task would not, and it cannot be
-//! starved by a plugin call holding the runtime's worker.
+//! The bus blocks the bridge until a publication, unsubscribe or maintenance deadline. A dedicated thread keeps
+//! blocking waits off the async runtime and remains available when a plugin occupies the runtime's worker.
 
 #[cfg(feature = "tauri-shell")]
 use std::sync::Arc;
@@ -36,12 +35,9 @@ use synra_ipc::event::{KernelEvent, KernelEventEnvelope};
 /// state this module was added to end.
 pub const CHANNEL: &str = "kernel-event";
 
-/// How long the bridge waits before asking an empty queue again.
-///
-/// Twenty milliseconds is under a frame at 60 Hz and well under the point a person notices a list change. A longer wait
-/// would be cheaper and visible; a busy loop would be neither.
+/// Bound the lifetime of incomplete uploads and stale windows even when the bus is quiet.
 #[cfg(feature = "tauri-shell")]
-const POLL: Duration = Duration::from_millis(20);
+const SWEEP_INTERVAL: Duration = Duration::from_secs(1);
 
 /// The envelopes for one delivery, numbered from the bus's own count.
 ///
@@ -67,28 +63,24 @@ pub fn envelopes(delivery: &Delivery<KernelEvent>, at: i64) -> Vec<KernelEventEn
 
 /// Starts the bridge: every event the kernel publishes reaches the window from now on.
 ///
-/// The subscriber is never removed, because the thread lives as long as the process. A window that closed while the
-/// shell kept running would still be delivering to an `AppHandle` that can no longer emit — which is why the loop ends
-/// on the first failed emit rather than spinning.
+/// Unsubscribe the returned id on shutdown to wake the thread. A failed emit also releases its queue.
 #[cfg(feature = "tauri-shell")]
+#[must_use]
 pub fn spawn(
     app: tauri::AppHandle,
     events: Arc<EventBus<KernelEvent>>,
-    cancel: &synra_core::supervisor::Cancellation,
-) {
+) -> synra_core::bus::SubscriberId {
+    use std::sync::mpsc::RecvTimeoutError;
     use tauri::Emitter as _;
     use tauri::Manager as _;
 
     let subscriber = events.subscribe();
-    // The token is cloned into the thread: the loop's stop condition and the caller's token are the same value, so there
-    // is no second flag for the two to disagree about.
-    let cancel = cancel.clone();
     std::thread::spawn(move || {
         #[cfg(not(mobile))]
         let mut tray_language = None;
-        let mut last_ui_sweep = std::time::Instant::now();
-        while !cancel.is_cancelled() {
-            if last_ui_sweep.elapsed() >= Duration::from_secs(1) {
+        let mut next_sweep = std::time::Instant::now() + SWEEP_INTERVAL;
+        loop {
+            if std::time::Instant::now() >= next_sweep {
                 if let Some(state) = app.try_state::<Arc<crate::AppState>>() {
                     state
                         .uploads
@@ -99,10 +91,10 @@ pub fn spawn(
                         }
                     }
                 }
-                last_ui_sweep = std::time::Instant::now();
+                next_sweep = std::time::Instant::now() + SWEEP_INTERVAL;
             }
-            match events.take(subscriber) {
-                Some(delivery) => {
+            match events.take_until(subscriber, next_sweep) {
+                Ok(delivery) => {
                     let at = synra_store::sqlite::now_ms();
                     if let Some(state) = app.try_state::<Arc<crate::AppState>>() {
                         crate::commands::plugin_ui::project_events(&state, &delivery, at);
@@ -149,14 +141,17 @@ pub fn spawn(
                         {
                             // The window is gone. Nothing else can be delivered and the bus would only queue for a
                             // subscriber nobody reads.
+                            events.unsubscribe(subscriber);
                             return;
                         }
                     }
                 }
-                None => std::thread::sleep(POLL),
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => return,
             }
         }
     });
+    subscriber
 }
 
 #[cfg(test)]
