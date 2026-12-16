@@ -169,6 +169,9 @@ tauri-plugin-deep-link = { version = "2", optional = true }
 tauri-plugin-global-shortcut = { version = "2" }
 tauri-plugin-autostart = { version = "2" }
 
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+notify = "8"
+
 [build-dependencies]
 synra-ipc = { path = "../../synra-core/crates/synra-ipc" }
 

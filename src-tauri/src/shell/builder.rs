@@ -281,6 +281,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
                 eprintln!("synra: the tray icon could not be installed: {error}");
             }
             // ★ Last, because a request honoured before there is a window would find nothing to show.
+            #[cfg(desktop)]
             if let Some(request) = instance_request {
                 crate::instance::watch(app.handle().clone(), request);
             }

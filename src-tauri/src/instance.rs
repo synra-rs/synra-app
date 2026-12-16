@@ -10,9 +10,8 @@
 //! # Why a second instance writes a file instead of talking to the first
 //!
 //! Because the message is one bit — "come to the front" — and the channel for it would otherwise be a local socket with its
-//! own authentication. The running process watches `<data>/instance.show` and removes it when it has been honoured; a
-//! half-second poll is cheap for the one process that exists, and it has no failure mode where a connection is refused
-//! because the window is busy.
+//! own authentication. A directory reserved for launch requests keeps database and log writes out of the watcher.
+//! A request made before the WebView exists stays on disk until the watcher has been installed.
 //!
 //! # What this is not
 //!
@@ -26,7 +25,7 @@ use std::path::{Path, PathBuf};
 /// The lock file, inside the data directory.
 pub const LOCK_FILE: &str = "instance.lock";
 /// The file a second instance writes to ask the first to come forward.
-pub const SHOW_REQUEST: &str = "instance.show";
+pub const SHOW_REQUEST: &str = "instance/show";
 
 /// The lock while this process runs.
 ///
@@ -65,7 +64,7 @@ pub enum Start {
 /// read-only directory, say. A caller may choose to run anyway: two instances is worse than one, but an application that
 /// will not open is worse than both.
 pub fn claim(data_dir: &Path) -> io::Result<Start> {
-    std::fs::create_dir_all(data_dir)?;
+    std::fs::create_dir_all(data_dir.join("instance"))?;
     let file = OpenOptions::new()
         .read(true)
         .write(true)
@@ -92,34 +91,14 @@ pub fn claim(data_dir: &Path) -> io::Result<Start> {
     }
 }
 
-/// Watches for a second instance's request, and brings the window forward when one arrives.
-///
-/// The thread lives as long as the process: there is nothing to cancel it towards, because the thing it exists for is the
-/// process's lifetime, and an exit ends it. It is started **after** the window exists — a request honoured before there is
-/// a window would find nothing to show.
-#[cfg(feature = "tauri-shell")]
-pub fn watch(app: tauri::AppHandle, request: PathBuf) {
-    let spawned = std::thread::Builder::new()
-        .name("synra-instance".to_owned())
-        .spawn(move || {
-            loop {
-                if request.exists() {
-                    // Removed before the show, so a request that arrives while the window is coming forward is a new one
-                    // rather than the same one seen twice.
-                    let _ = std::fs::remove_file(&request);
-                    // Desktop only: `window::show_main` is not compiled on Android, where a second launch is not a thing.
-                    #[cfg(desktop)]
-                    crate::window::show_main(&app);
-                    #[cfg(not(desktop))]
-                    let _ = &app;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(500));
-            }
-        });
-    if let Err(error) = spawned {
-        eprintln!("synra: the single-instance watcher could not start: {error}");
-    }
-}
+#[cfg(all(
+    any(feature = "tauri-shell", test),
+    not(any(target_os = "android", target_os = "ios"))
+))]
+mod requests;
+
+#[cfg(all(feature = "tauri-shell", not(any(target_os = "android", target_os = "ios"))))]
+pub use requests::watch;
 
 #[cfg(test)]
 mod tests {
