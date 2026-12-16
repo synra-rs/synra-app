@@ -15,6 +15,7 @@ use synra_plugin_host::{
 };
 
 const PLUGIN: &str = "@synra-plugin/touchpad";
+mod diagnostics;
 const GRANTS: [&str; 5] = [
     "device:list",
     "device:input",
@@ -213,8 +214,11 @@ fn official_touchpad_controls_only_after_host_consent_and_releases_on_stop() {
     );
     commands::input::devices_input_respond(&pc, &pending.session_id.to_string(), true).unwrap();
     wait(|| invoke(&phone, &token, json!({"op":"status"}))["phase"] == "active");
+    if std::env::var_os("SYNRA_INPUT_PROFILE").is_some() {
+        diagnostics::profile(&phone, &token);
+    }
     frame(&phone, &token, 0, json!([{"id":1,"x":0,"y":0}]));
-    frame(&phone, &token, 20, json!([{"id":1,"x":12,"y":-4}]));
+    diagnostics::check_move(&phone, &token);
     frame(&phone, &token, 30, json!([]));
     frame(&phone, &token, 500, json!([{"id":2,"x":0,"y":0}]));
     frame(&phone, &token, 520, json!([]));

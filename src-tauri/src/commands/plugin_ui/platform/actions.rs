@@ -32,16 +32,15 @@ pub(crate) fn self_invoke(
     args: &serde_json::Value,
 ) -> Result<serde_json::Value, IpcError> {
     let action = string_arg(args, "action")?;
-    let arguments = args.get("args").cloned().unwrap_or(serde_json::Value::Null);
 
     // ★ The ownership check, before the call rather than inside it. `Work::InvokeAction` names an action and nothing
     // about which plugin declared it; a name that this plugin never declared would reach its `actions.invoke` export
     // anyway — and the design's rule is that the kernel validates it belongs to this plugin, so the check is here.
-    let declared = state
+    if !state
         .db()
-        .plugin_actions(plugin.as_str())
-        .map_err(internal)?;
-    if !declared.iter().any(|row| row.name == action) {
+        .plugin_has_action(plugin.as_str(), action)
+        .map_err(internal)?
+    {
         return Err(
             IpcError::unknown(ErrorCode::InvalidArgument).with_params(serde_json::json!({
                 "field": "action",
@@ -50,6 +49,13 @@ pub(crate) fn self_invoke(
         );
     }
 
+    let work = synra_plugin_host::Work::InvokeAction {
+        name: action.to_owned(),
+        args_json: args
+            .get("args")
+            .unwrap_or(&serde_json::Value::Null)
+            .to_string(),
+    };
     let now_ms = u64::try_from(synra_store::sqlite::now_ms()).unwrap_or_default();
     let outcome = {
         let set = state.plugin_set()?;
@@ -63,15 +69,7 @@ pub(crate) fn self_invoke(
             |quota| synra_plugin_host::CallBudget::from_quota(&quota),
         );
         guard
-            .call(
-                plugin,
-                &synra_plugin_host::Work::InvokeAction {
-                    name: action.to_owned(),
-                    args_json: arguments.to_string(),
-                },
-                budget,
-                now_ms,
-            )
+            .call(plugin, &work, budget, now_ms)
             .map_err(plugin_set_error)?
     };
 
