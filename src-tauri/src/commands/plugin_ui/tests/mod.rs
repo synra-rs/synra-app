@@ -16,6 +16,9 @@ use synra_protocol::ErrorCode;
 mod ui_authority;
 mod wasm_errors;
 
+#[cfg(feature = "hotkey-plugin-tests")]
+mod official_hotkey;
+
 #[cfg(feature = "tauri-shell")]
 mod native_acl;
 

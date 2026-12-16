@@ -72,9 +72,12 @@ $env:SYNRA_STARTER_PACKAGE = (Resolve-Path ../synra-plugin-starter/dist).Path
 cargo test --no-default-features --features official-plugin-tests --manifest-path src-tauri/Cargo.toml official_starter --lib
 $env:SYNRA_TOUCHPAD_PACKAGE = (Resolve-Path ../synra-plugin-touchpad/dist).Path
 cargo test --no-default-features --features touchpad-plugin-tests --manifest-path src-tauri/Cargo.toml official_touchpad --lib
+$env:SYNRA_HOTKEY_PACKAGE = (Resolve-Path ../synra-plugin-hotkey/dist).Path
+cargo test --no-default-features --features hotkey-plugin-tests --manifest-path src-tauri/Cargo.toml official_hotkey --lib
 ```
 
 这些 opt-in 检查覆盖生产安装、授权、启用、页面 RPC 和 Wasm；输入验收替换最后的平台适配器。
+Hotkey 验收使用两个独立宿主和本机 TCP 回环，关闭按键模拟，检查拒绝原因能否通过回执返回页面。
 它们分别证明调用链，不能代替实体手机、原生窗口或物理鼠标验收。
 
 ### Starter 真实桌面验收
