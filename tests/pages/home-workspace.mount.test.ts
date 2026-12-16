@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { PLUGINS } from '@/ipc/fake-kernel-fixtures'
 import { useFavoritePluginsStore } from '@/stores/favorite-plugins'
+import { usePluginsStore } from '@/stores/plugins'
 import { answer, describe, DEVICES, expect, HomePage, IDENTITY, it, messages, mocks, useDevicesStore } from './index.testkit'
 
 async function mountHome() {
@@ -25,6 +26,74 @@ async function mountHome() {
 }
 
 describe('the home workspace', () => {
+  it('does not request a plugin list or start an installation before the first pairing', async () => {
+    useDevicesStore().applySnapshot({ identity: IDENTITY, devices: [] })
+    answer({ intent_list: [] })
+    const wrapper = await mountHome()
+    try {
+      expect(wrapper.get('[data-testid="workspace-next-step"] a').attributes('href')).toBe('/devices')
+      expect(mocks.call.mock.calls.some(([name]) => name.startsWith('plugins_'))).toBe(false)
+      expect(wrapper.find('[data-testid="favorite-plugins"]').exists()).toBe(false)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('links the only pending consent to its plugin and never opens a background plugin', async () => {
+    useDevicesStore().applySnapshot({ identity: IDENTITY, devices: DEVICES })
+    const background = PLUGINS[0]!
+    const pending = {
+      ...PLUGINS[1]!,
+      enabled: false,
+      state: 'awaiting_consent' as const,
+      hasUi: true
+    }
+    usePluginsStore().applySnapshot([background, pending])
+    answer({ intent_list: [] })
+    const wrapper = await mountHome()
+    try {
+      const step = wrapper.get('[data-testid="workspace-next-step"]')
+      expect(step.text()).toContain(messages.home.workspace.review(pending.title))
+      const path = new URL(step.get('a').attributes('href')!, 'https://example.test')
+      expect(path.pathname).toBe('/plugins')
+      expect(path.searchParams.get('plugin')).toBe(pending.pluginId)
+      usePluginsStore().applySnapshot([background])
+      await flushPromises()
+      expect(wrapper.find('[data-testid="workspace-next-step"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="favorite-plugins"]').exists()).toBe(false)
+      expect(mocks.call.mock.calls.some(([name]) => name.startsWith('plugin'))).toBe(false)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('offers details for disabled favorites and removes stale launchers on uninstall', async () => {
+    const plugin = {
+      ...PLUGINS[0]!,
+      enabled: false,
+      state: 'disabled' as const,
+      hasUi: true
+    }
+    useFavoritePluginsStore().toggle(plugin.pluginId)
+    usePluginsStore().applySnapshot([plugin])
+    answer({ intent_list: [] })
+    const wrapper = await mountHome()
+    try {
+      const favorites = wrapper.get('[data-testid="favorite-plugins"]')
+      expect(favorites.get('a').text()).toBe(messages.plugins.workflow.details)
+      expect(favorites.find(`button[aria-label="${messages.plugins.openLabel(plugin.title)}"]`).exists()).toBe(false)
+      usePluginsStore().applySnapshot([])
+      await flushPromises()
+      expect(wrapper.find('[data-testid="favorite-plugins"]').exists()).toBe(false)
+    }
+    finally {
+      wrapper.unmount()
+      window.localStorage.removeItem('synra.favoritePlugins')
+    }
+  })
+
   it('advances from pairing to installation as the live device snapshot changes', async () => {
     const devices = useDevicesStore()
     devices.applySnapshot({ identity: IDENTITY, devices: [] })

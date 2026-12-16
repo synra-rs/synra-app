@@ -40,7 +40,8 @@
 </style>
 
 <template>
-  <section v-if="nextStep || favoritePlugins.length" class="stack gap-4 min-w-0">
+  <section v-if="nextStep || favoritePlugins.length || library.error" class="stack gap-4 min-w-0">
+    <ErrorNotice v-if="library.error" :code="library.error.code" :detail="library.error.detail" :actions="library.error.actions" @retry="library.load()" />
     <div v-if="nextStep" class="workspace-next" data-testid="workspace-next-step">
       <span class="workspace-next__symbol" :class="nextStep.to === '/devices' ? 'i-carbon-connect' : 'i-carbon-application'" aria-hidden="true" />
       <div class="stack gap-1 min-w-0">
@@ -77,7 +78,7 @@
                   {{ messages.plugins.workflow.details }}
                 </a>
               </RouterLink>
-              <button type="button" data-variant="quiet" class="synra-button synra-icon-button touch-row-action" :aria-label="messages.home.workspace.unfavorite(plugin.title)" @click="favorites.toggle(plugin.pluginId)">
+              <button type="button" data-variant="quiet" class="synra-button synra-icon-button touch-row-action" :aria-label="messages.home.workspace.unfavorite(plugin.title)" @click="favorites.remove(plugin.pluginId)">
                 <span class="i-carbon-star-filled" aria-hidden="true" />
               </button>
             </div>
@@ -117,10 +118,24 @@ const nextStep = computed(() => {
     return { ...words.pair, to: '/devices' }
   if (plugins.hasSnapshot && !plugins.plugins.length)
     return { ...words.install, to: '/plugins' }
+  const pending = plugins.plugins.filter(plugin => plugin.state === 'awaiting_consent')
+  const only = pending.length === 1
+    ? pending[0]
+    : undefined
+  if (only) {
+    return {
+      ...words.finish,
+      title: words.review(only.title),
+      to: {
+        path: '/plugins',
+        query: { plugin: only.pluginId }
+      }
+    }
+  }
+  if (pending.length || (plugins.plugins.length && plugins.plugins.every(plugin => plugin.state === 'disabled')))
+    return { ...words.finish, to: '/plugins' }
   if (devices.paired.length && !devices.online.length)
     return { ...words.offline, to: '/devices' }
-  if (plugins.plugins.length && plugins.plugins.every(plugin => plugin.state === 'disabled' || plugin.state === 'awaiting_consent'))
-    return { ...words.finish, to: '/plugins' }
   return undefined
 })
 

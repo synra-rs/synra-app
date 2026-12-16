@@ -5,6 +5,7 @@ export const home = {
   'home.loading': '正在读取活动…',
   'home.empty': '任务、传输进度和收到的文件会显示在这里。',
   'home.workspace.favorites': '常用插件',
+  'home.workspace.review': name => `检查「${name}」的权限`,
   'home.workspace.unfavorite': name => `将 ${name} 移出常用插件`,
   'home.workspace.pair.title': '连接另一台设备',
   'home.workspace.pair.help': '在两台设备上打开 Synra，确认它们在同一网络，然后进行配对。',

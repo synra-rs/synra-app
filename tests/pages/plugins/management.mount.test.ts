@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises } from '@vue/test-utils'
 import { expect, it } from 'vitest'
+import { useFavoritePluginsStore } from '@/stores/favorite-plugins'
 import { finishDialogExit } from '../../components/dialog-motion.testkit'
 import { activeDialog, answer, card, click, clickBody, ErrorNotice, messages, mocks, mountPage, PluginDetail, PluginReload, PluginRemoval, usePluginsStore } from './workflow.testkit'
 
@@ -72,6 +73,8 @@ it('removes the selected plugin and returns to its list with data kept by defaul
     ]
   })
   const { dialog, router } = await removal()
+  const favorites = useFavoritePluginsStore()
+  favorites.toggle('@acme/reader')
   answer({
     plugins_uninstall: { bytesFreed: 0, dataKept: true },
     plugins_list: []
@@ -79,6 +82,8 @@ it('removes the selected plugin and returns to its list with data kept by defaul
   await click(dialog, messages.plugins.removeAction)
   expect(mocks.call).toHaveBeenCalledWith('plugins_uninstall', { pluginId: '@acme/reader', removeData: false })
   expect(usePluginsStore().plugin('@acme/reader')).toBeUndefined()
+  expect(favorites.ids).not.toContain('@acme/reader')
+  expect(window.localStorage.getItem('synra.favoritePlugins')).toBe('[]')
   await finishDialogExit(dialog)
   expect(router.currentRoute.value.query.plugin).toBeUndefined()
 })
@@ -90,8 +95,12 @@ it('keeps a failed removal in its confirmation', async () => {
     })
   })
   const { dialog } = await removal()
+  const favorites = useFavoritePluginsStore()
+  favorites.toggle('@acme/reader')
   await click(dialog, messages.plugins.removeAction)
   expect(dialog.getComponent(ErrorNotice).props('code')).toBe('unavailable')
+  expect(favorites.ids).toContain('@acme/reader')
+  favorites.remove('@acme/reader')
   expect(usePluginsStore().plugin('@acme/reader')).toBeDefined()
 })
 it('keeps the report from an update and its new permission request', async () => {

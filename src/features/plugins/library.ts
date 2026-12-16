@@ -3,6 +3,7 @@ import type { Failure } from './actions'
 import { onScopeDispose, reactive, ref } from 'vue'
 import { kernel } from '../../app/kernel'
 import { messages } from '../../messages'
+import { useFavoritePluginsStore } from '../../stores/favorite-plugins'
 import { usePluginsStore } from '../../stores/plugins'
 import { formatBytes } from '../../utils/format'
 import { failureOf, setEnabled, uninstall } from './actions'
@@ -10,6 +11,7 @@ import { usePluginOperations } from './operations'
 
 export function usePluginLibrary(onRemoved?: (id: string) => void) {
   const store = usePluginsStore()
+  const favorites = useFavoritePluginsStore()
   const operations = usePluginOperations()
   const errors = reactive<Record<string, Failure | undefined>>({})
   const error = ref<Failure>()
@@ -117,6 +119,7 @@ export function usePluginLibrary(onRemoved?: (id: string) => void) {
       return false
     }
     store.forget(plugin.pluginId)
+    favorites.remove(plugin.pluginId)
     onRemoved?.(plugin.pluginId)
     leftovers.value = answer.value.leftovers ?? []
     const freed = formatBytes(answer.value.bytesFreed)

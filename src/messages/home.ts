@@ -4,6 +4,7 @@ export const home = {
   empty: 'Tasks, transfers and received files will appear here.',
   workspace: {
     favorites: 'Favorite plugins',
+    review: (name: string) => `Review permissions for ${name}`,
     unfavorite: (name: string) => `Remove ${name} from favorites`,
     pair: {
       title: 'Connect another device',
