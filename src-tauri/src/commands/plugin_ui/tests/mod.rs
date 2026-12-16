@@ -141,7 +141,7 @@ fn hosted_page_with(state: &crate::AppState, grants: &[&str]) -> String {
             plugin_id: plugin_id(),
             version: "1.0.0".to_owned(),
             nonce,
-            ready: false,
+            opening_since: Some(std::time::Instant::now()),
         },
     );
     nonce.to_string()

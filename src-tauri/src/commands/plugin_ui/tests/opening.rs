@@ -32,7 +32,7 @@ fn opening_a_page_records_who_it_belongs_to_and_where_it_lives() {
         .expect("the page is recorded");
     assert_eq!(entry.plugin_id.as_str(), ID);
     assert_eq!(entry.version, "1.0.0");
-    assert!(!entry.ready, "it has not said it has drawn yet");
+    assert!(entry.opening_since.is_some(), "still waiting for the page");
 }
 
 #[test]

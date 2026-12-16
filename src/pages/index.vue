@@ -50,6 +50,7 @@ import HomeTransfers from '../components/home/HomeTransfers.vue'
 import HomeWorkspace from '../components/home/HomeWorkspace.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useHomePage } from '../composables/use-home-page'
+import { observeHomeReady } from '../composables/use-home-ready'
 import { messages } from '../messages'
 import { formatBytes } from '../utils/format'
 import { formatDateTime } from '../utils/locale-format'
@@ -57,4 +58,5 @@ import { formatDateTime } from '../utils/locale-format'
 const router = inject(routerKey, null)
 const home = useHomePage()
 const { error, loaded, hasActivity, received, load, taskGroups, transfers } = home
+observeHomeReady(loaded)
 </script>

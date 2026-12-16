@@ -35,7 +35,7 @@ fn a_hosted_page_whose_token_is_unknown_is_refused() {
             plugin_id: plugin_id(),
             version: "1.0.0".to_owned(),
             nonce: 7,
-            ready: false,
+            opening_since: Some(std::time::Instant::now()),
         },
     );
 
@@ -46,7 +46,7 @@ fn a_hosted_page_whose_token_is_unknown_is_refused() {
         .hosted_ui
         .lock()
         .get("page-1")
-        .map(|entry| entry.ready);
+        .map(|entry| entry.opening_since.is_none());
     assert_eq!(marked, Some(false), "and it is not marked ready");
 }
 
@@ -65,7 +65,7 @@ fn a_hosted_page_with_a_live_session_is_marked_ready() {
             plugin_id: plugin_id(),
             version: "1.0.0".to_owned(),
             nonce,
-            ready: false,
+            opening_since: Some(std::time::Instant::now()),
         },
     );
 
@@ -75,7 +75,7 @@ fn a_hosted_page_with_a_live_session_is_marked_ready() {
         .hosted_ui
         .lock()
         .get("page-2")
-        .map(|entry| entry.ready);
+        .map(|entry| entry.opening_since.is_none());
     assert_eq!(marked, Some(true));
 }
 
@@ -98,7 +98,7 @@ fn a_session_that_expired_is_refused() {
             plugin_id: plugin_id(),
             version: "1.0.0".to_owned(),
             nonce,
-            ready: false,
+            opening_since: Some(std::time::Instant::now()),
         },
     );
 
@@ -109,7 +109,7 @@ fn a_session_that_expired_is_refused() {
         .hosted_ui
         .lock()
         .get("page-3")
-        .map(|entry| entry.ready);
+        .map(|entry| entry.opening_since.is_none());
     assert_eq!(marked, Some(false), "and it is not marked ready");
 }
 

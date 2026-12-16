@@ -71,6 +71,17 @@ pub(super) fn app_state(app: &tauri::AppHandle) -> Result<AppState, String> {
     Ok(state)
 }
 
+pub(super) fn observe_home(app: &tauri::App, state: &std::sync::Arc<AppState>, started: Instant) {
+    use tauri::Listener as _;
+
+    let weak = std::sync::Arc::downgrade(state);
+    app.once("synra-home-ready", move |_| {
+        if let Some(state) = weak.upgrade() {
+            record_startup_phase(&state, "home_ready", started);
+        }
+    });
+}
+
 pub(super) fn record_startup_phase(state: &AppState, phase: &str, started: Instant) {
     state.metrics.histogram_observe(
         &synra_observe::metrics::SeriesKey::new(

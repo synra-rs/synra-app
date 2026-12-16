@@ -65,8 +65,14 @@ fn authority_probes_and_resource_reads_do_not_mark_the_page_ready() {
     assert!(super::super::page_resource(&state, &request.label, &request.url).is_ok());
     assert!(super::super::stale_windows(&state).is_empty());
     assert_eq!(state.ui_sessions.report().ready, 0);
+    assert!(state.metrics.snapshot().get("plugin_ui_ready_ms").is_none());
     super::super::plugin_ui_ready(&state, &request.label).unwrap();
     assert_eq!(state.ui_sessions.report().ready, 1);
+    super::super::plugin_ui_ready(&state, &request.label).unwrap();
+    match state.metrics.snapshot().get("plugin_ui_ready_ms") {
+        Some(synra_observe::metrics::Value::Histogram(series)) => assert_eq!(series.count, 1),
+        other => panic!("expected a single page load, got {other:?}"),
+    }
 }
 
 #[test]

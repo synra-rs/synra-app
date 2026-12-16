@@ -31,6 +31,7 @@ pub enum OpenDecision {
 pub fn open_request(state: &AppState, plugin_id: &str) -> Result<OpenDecision, IpcError> {
     use synra_protocol::ErrorCode;
 
+    let started = std::time::Instant::now();
     let id = crate::commands::plugins::parse(plugin_id)?;
     let manifest =
         crate::commands::plugins::read_manifest(state, &id.to_string()).ok_or_else(|| {
@@ -165,7 +166,7 @@ pub fn open_request(state: &AppState, plugin_id: &str) -> Result<OpenDecision, I
             plugin_id: id,
             version: manifest.version,
             nonce,
-            ready: false,
+            opening_since: Some(started),
             authority,
         },
     );

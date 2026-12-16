@@ -38,7 +38,7 @@ fn open_page(state: &AppState, label: &str, nonce: u128, id: &str, grants: &[&st
             plugin_id,
             authority,
             version: "1.0.0".to_owned(),
-            ready: true,
+            opening_since: None,
             nonce,
         },
     );

@@ -17,6 +17,7 @@ pub(super) const WAKE_SHORTCUT: &str = "CommandOrControl+Shift+Space";
 /// returns an exit code, an Android activity calls in through JNI and has nowhere to return one to — while sharing how
 /// the window is built.
 pub fn builder() -> tauri::Builder<tauri::Wry> {
+    let started = std::time::Instant::now();
     let builder = tauri::Builder::default()
         // ★ The one native dialog this application needs: choosing a file to send. It is a plugin rather than a
         // dependency of the webview, and its permission is named in `capabilities/default.json` beside `core:default`.
@@ -54,9 +55,9 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
         .register_uri_scheme_protocol("synra-plugin", |ctx, request| {
             crate::commands::plugin_ui::serve(ctx.app_handle(), ctx.webview_label(), &request)
         })
-        .setup(|app| {
+        .setup(move |app| {
             #[cfg(all(feature = "official-plugin-tests", debug_assertions, not(mobile)))]
-            let smoke_package = official_smoke::package(app.handle())?;
+            let smoke_package = super::official_smoke::package(app.handle())?;
             // ★ The single-instance check, **before** the state opens the database or binds a listener. A second launch
             // has nothing to do here: it has already written the file that asks the running instance to come forward.
             let data_dir = app
@@ -125,6 +126,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
                     }));
             }
             app.manage(std::sync::Arc::clone(&state));
+            super::startup::observe_home(app, &state, started);
             crate::crash::note("setup: state ready");
 
             // The WebView can send IPC as soon as it starts loading, even before it is visible.
@@ -142,7 +144,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             crate::crash::note("setup: main WebView created");
             #[cfg(all(feature = "official-plugin-tests", debug_assertions, not(mobile)))]
             if let Some(package) = smoke_package {
-                official_smoke::run(app.handle(), &package)?;
+                super::official_smoke::run(app.handle(), &package)?;
             }
             {
                 use tauri_plugin_deep_link::DeepLinkExt as _;

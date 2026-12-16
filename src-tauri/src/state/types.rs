@@ -232,6 +232,6 @@ pub struct HostedUi {
     pub version: String,
     /// The token's nonce, as issued to this page.
     pub nonce: u128,
-    /// Whether the page has said it is ready. A page that never does is a page that never drew.
-    pub ready: bool,
+    /// Start of the open request, consumed once when this document reports ready.
+    pub opening_since: Option<std::time::Instant>,
 }

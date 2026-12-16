@@ -23,9 +23,15 @@ pub fn plugin_ui_ready(state: &AppState, label: &str) -> Result<(), IpcError> {
         .get_mut(label)
         .filter(|entry| entry.nonce == copy.nonce)
         .ok_or_else(authority::refused)?;
-    entry.ready = true;
+    let started = entry.opening_since.take();
     session.token().mark_ready();
     drop(hosted);
+    if let Some(started) = started {
+        state.metrics.histogram_observe(
+            &synra_observe::metrics::SeriesKey::new("plugin_ui_ready_ms", []),
+            started.elapsed().as_secs_f64() * 1_000.0,
+        );
+    }
     Ok(())
 }
 
