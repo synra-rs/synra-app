@@ -141,40 +141,71 @@ async fn official_hotkey_notifies_the_page_only_after_a_remote_result_is_readabl
         .unwrap()
     };
     let target = pc.state.host.lock().device_id();
-    let queued = invoke(
-        "hotkey.execute",
-        json!({
-            "requestId":"first","platform":"windows","shortcutId":"copy","target":target
-        }),
-    );
-    assert_eq!(queued["status"], "queued");
-    let take = || invoke("hotkey.take-response", json!({"requestId":"first"}));
-    assert!(take().is_null());
-    pc.receive("_plugin.@synra-plugin/hotkey.execute");
-    phone.receive("_plugin.@synra-plugin/hotkey.response");
-    let frame = tokio::time::timeout(
-        LIMIT,
-        dispatch_event_rpc(
-            &phone.state,
-            &opened.label,
-            &token,
-            "event.poll",
-            &json!({"streamId":stream}),
-        ),
-    )
-    .await
-    .unwrap()
-    .unwrap()
-    .unwrap();
-    assert_eq!(frame["name"], READY);
-    assert_eq!(frame["payload"], json!({"requestId":"first"}));
-    let result = take();
-    assert_eq!(result["status"], "error");
-    assert!(
-        result["message"]
-            .as_str()
-            .unwrap()
-            .contains("simulating keys is not enabled")
-    );
-    assert!(take().is_null());
+    let runs = match std::env::var("SYNRA_HOTKEY_PROFILE").as_deref() {
+        Ok("1") => 100,
+        _ => 0,
+    };
+    let mut samples = Vec::new();
+    for index in 0..=runs {
+        let request_id = format!("request-{index}");
+        let started = Instant::now();
+        let queued = invoke(
+            "hotkey.execute",
+            json!({
+                "requestId":request_id,"platform":"windows","shortcutId":"copy","target":target
+            }),
+        );
+        let queued_at = started.elapsed();
+        assert_eq!(queued["status"], "queued");
+        let take = || invoke("hotkey.take-response", json!({"requestId":request_id}));
+        if index == 0 {
+            assert!(take().is_null());
+        }
+        pc.receive("_plugin.@synra-plugin/hotkey.execute");
+        let forwarded_at = started.elapsed();
+        phone.receive("_plugin.@synra-plugin/hotkey.response");
+        let frame = tokio::time::timeout(
+            LIMIT,
+            dispatch_event_rpc(
+                &phone.state,
+                &opened.label,
+                &token,
+                "event.poll",
+                &json!({"streamId":stream}),
+            ),
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+        assert_eq!(frame["name"], READY);
+        assert_eq!(frame["payload"], json!({"requestId":request_id}));
+        let result = take();
+        let finished = started.elapsed();
+        assert_eq!(result["status"], "error");
+        assert!(
+            result["message"]
+                .as_str()
+                .unwrap()
+                .contains("simulating keys is not enabled")
+        );
+        assert!(take().is_null());
+        // The first request checks the pre-delivery read and warms both guests.
+        if index > 0 {
+            samples.push([queued_at, forwarded_at, finished]);
+        }
+        if index < runs {
+            tokio::time::sleep(Duration::from_millis(120)).await;
+        }
+    }
+    if !samples.is_empty() {
+        for (index, phase) in ["queued", "receiver dispatch", "result read"]
+            .iter()
+            .enumerate()
+        {
+            samples.sort_unstable_by_key(|sample| sample[index]);
+            let us = [49, 94, 98].map(|rank| samples[rank][index].as_micros());
+            println!("hotkey denied n=100 start to {phase} us p50/p95/p99={us:?}");
+        }
+    }
 }
