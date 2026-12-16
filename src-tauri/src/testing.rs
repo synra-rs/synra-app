@@ -18,17 +18,7 @@ use crate::state::AppState;
 ///
 /// Leaking is the usual shortcut and it costs more than it looks: a suite that leaves a directory per case behind fills
 /// a developer's temp directory over a week, and the next failure is then someone's disk rather than their code.
-pub struct Root {
-    path: PathBuf,
-}
-
-impl Drop for Root {
-    fn drop(&mut self) {
-        // A failure here is a failure to clean up, not a failure of the code under test, so it is deliberately not
-        // reported: there is no caller left to report it to and no assertion it could satisfy.
-        let _ = std::fs::remove_dir_all(&self.path);
-    }
-}
+pub struct Root(tempfile::TempDir);
 
 impl Root {
     /// A directory named after what is being tested.
@@ -48,7 +38,7 @@ impl Root {
     /// would leave the directory it was meant to clean up, and the deletion would find nothing.
     #[must_use]
     pub fn path(&self) -> &Path {
-        &self.path
+        self.0.path()
     }
 }
 
@@ -99,7 +89,7 @@ pub fn state_in(root: &Root) -> AppState {
     // `Paths` owns where the database lives (`kernel.db` under the data directory); a fixture that wrote
     // `synra.db` beside it would open a different file, and every "survives a restart" test would then reopen an empty
     // one and fail for a reason that has nothing to do with what it was checking.
-    let paths = Paths::under(root.path.clone());
+    let paths = Paths::under(root.path().to_path_buf());
     let mut db = SynraDb::open(&paths.db_path()).expect("a database");
     db.migrate().expect("migrates");
     AppState::new(db, paths, TEST_PLATFORM, FIXED_NOW_MS).expect("an app state")
@@ -107,15 +97,26 @@ pub fn state_in(root: &Root) -> AppState {
 
 /// A fresh directory named after the test that asked for it.
 ///
-/// Named rather than random so that a directory found on disk after a crashed run says which test it belongs to — which
-/// is the difference between a five-second answer and a guessing game.
+/// Keep a readable prefix, but let the filesystem reserve the name atomically. Parallel tests
+/// can read the very same clock tick and must never migrate the same SQLite database.
 fn root(label: &str) -> Root {
-    let unique = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_nanos());
-    let path = scratch().join(format!("synra-app-{label}-{unique}"));
-    std::fs::create_dir_all(&path).expect("a scratch directory");
-    Root { path }
+    let parent = scratch();
+    std::fs::create_dir_all(&parent).expect("test root");
+    Root(
+        tempfile::Builder::new()
+            .prefix(&format!("synra-app-{label}-"))
+            .tempdir_in(parent)
+            .expect("an exclusive scratch directory"),
+    )
+}
+
+#[test]
+fn same_label_fixtures_have_distinct_lifetimes() {
+    let first = Root::fresh("concurrent");
+    let second = Root::fresh("concurrent");
+    assert_ne!(first.path(), second.path());
+    drop(first);
+    assert!(second.path().is_dir());
 }
 
 /// The root every scratch directory sits under.
