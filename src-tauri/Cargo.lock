@@ -4403,6 +4403,7 @@ dependencies = [
  "bytes",
  "fs2",
  "if-addrs",
+ "mio",
  "parking_lot",
  "serde",
  "serde_json",

@@ -10,7 +10,9 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use synra_core::{dispatch::PluginSet, plugin_events::EventService};
+use synra_core::{
+    dispatch::PluginSet, listener::Incoming, plugin_events::EventService, supervisor::Cancellation,
+};
 use synra_plugin_host::{Backend, BackendKind, engine::WasmtimeBackend};
 
 const ID: &str = "@synra-plugin/hotkey";
@@ -54,7 +56,6 @@ impl Peer {
             .lock()
             .listen_on((Ipv4Addr::LOCALHOST, 0).into())
             .unwrap();
-        state.host.lock().listen_nonblocking().unwrap();
         Self {
             state,
             events,
@@ -77,16 +78,16 @@ impl Peer {
             .unwrap();
     }
 
-    fn receive(&self, expected: &str) {
+    fn incoming(&self) -> Incoming {
+        Incoming::new(&self.state.host.lock(), &Cancellation::new()).unwrap()
+    }
+
+    fn receive(&self, incoming: &mut Incoming, expected: &str) {
         let host = &self.state.host;
-        let deadline = Instant::now() + LIMIT;
-        let stream = loop {
-            if let Some(stream) = host.lock().try_accept().unwrap() {
-                break stream;
-            }
-            assert!(Instant::now() < deadline, "missing {expected}");
-            std::thread::park_timeout(Duration::from_millis(1));
-        };
+        let stream = incoming
+            .accept(Some(LIMIT))
+            .unwrap()
+            .expect("incoming event");
         let (dial, flags) = host.lock().dialling_parts();
         let now = synra_core::reading_millis(synra_store::sqlite::now_ms());
         let accepted = dial.accept_stream(stream, flags, now).unwrap();
@@ -111,6 +112,8 @@ async fn official_hotkey_notifies_the_page_only_after_a_remote_result_is_readabl
     let pc = Peer::new(Path::new(&path));
     phone.pair(&pc);
     pc.pair(&phone);
+    let mut requests = pc.incoming();
+    let mut responses = phone.incoming();
     let opened = super::opened(&phone.state, ID);
     plugin_ui_ready(&phone.state, &opened.label).unwrap();
     let token = phone
@@ -161,9 +164,9 @@ async fn official_hotkey_notifies_the_page_only_after_a_remote_result_is_readabl
         if index == 0 {
             assert!(take().is_null());
         }
-        pc.receive("_plugin.@synra-plugin/hotkey.execute");
+        pc.receive(&mut requests, "_plugin.@synra-plugin/hotkey.execute");
         let forwarded_at = started.elapsed();
-        phone.receive("_plugin.@synra-plugin/hotkey.response");
+        phone.receive(&mut responses, "_plugin.@synra-plugin/hotkey.response");
         let frame = tokio::time::timeout(
             LIMIT,
             dispatch_event_rpc(
