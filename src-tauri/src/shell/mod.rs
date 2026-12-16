@@ -57,6 +57,8 @@ mod package;
 mod plugins;
 mod runtime;
 mod startup;
+#[cfg(all(windows, feature = "official-plugin-tests"))]
+mod startup_probe;
 mod wire;
 mod wrappers;
 

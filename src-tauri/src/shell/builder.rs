@@ -56,6 +56,8 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             crate::commands::plugin_ui::serve(ctx.app_handle(), ctx.webview_label(), &request)
         })
         .setup(move |app| {
+            #[cfg(all(windows, feature = "official-plugin-tests"))]
+            let probe = super::startup_probe::requested(app)?;
             #[cfg(all(feature = "official-plugin-tests", debug_assertions, not(mobile)))]
             let smoke_package = super::official_smoke::package(app.handle())?;
             // ★ The single-instance check, **before** the state opens the database or binds a listener. A second launch
@@ -127,6 +129,10 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             }
             app.manage(std::sync::Arc::clone(&state));
             super::startup::observe_home(app, &state, started);
+            #[cfg(all(windows, feature = "official-plugin-tests"))]
+            if probe {
+                super::startup_probe::observe(app, started)?;
+            }
             crate::crash::note("setup: state ready");
 
             // The WebView can send IPC as soon as it starts loading, even before it is visible.
@@ -142,6 +148,10 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
                 tauri::WebviewWindowBuilder::from_config(app.handle(), main_config)?.build()?;
             super::startup::record_startup_phase(&state, "webview_created", startup);
             crate::crash::note("setup: main WebView created");
+            #[cfg(all(windows, feature = "official-plugin-tests"))]
+            if probe {
+                return Ok(());
+            }
             #[cfg(all(feature = "official-plugin-tests", debug_assertions, not(mobile)))]
             if let Some(package) = smoke_package {
                 super::official_smoke::run(app.handle(), &package)?;
