@@ -15,6 +15,7 @@ use synra_plugin_host::{
 };
 
 const PLUGIN: &str = "@synra-plugin/touchpad";
+mod android;
 mod diagnostics;
 const GRANTS: [&str; 5] = [
     "device:list",

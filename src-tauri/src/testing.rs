@@ -12,6 +12,12 @@ use synra_store::{Paths, SynraDb};
 
 use crate::state::AppState;
 
+#[cfg(any(
+    feature = "official-plugin-tests",
+    all(feature = "touchpad-plugin-tests", windows)
+))]
+pub(crate) mod android;
+
 /// A directory that removes itself.
 ///
 /// # Why the test owns it rather than leaking one

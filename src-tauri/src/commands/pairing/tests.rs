@@ -11,7 +11,16 @@ use super::*;
 use crate::{commands::devices::devices_snapshot, testing};
 
 #[cfg(feature = "official-plugin-tests")]
-mod emulator;
+#[test]
+#[ignore = "interactive Android test peer"]
+fn emulator_sync_confirmation() {
+    let (_root, state, _) = peer("Synra Test PC", PlatformKind::Desktop);
+    testing::android::with_phone(&state, testing::android::target(), || {
+        eprintln!("Open a missing plugin's sync confirmation and cancel it. Press Enter to end.");
+        testing::android::input();
+    });
+    assert!(state.db().plugins().unwrap().is_empty());
+}
 
 const LIMIT: Duration = Duration::from_secs(5);
 
