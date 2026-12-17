@@ -6,7 +6,11 @@ pub(super) fn check_move(phone: &Arc<AppState>, token: &str) {
     let mut snapshot = invoke(
         phone,
         token,
-        json!({"op":"frame","nowMs":20,"contacts":[{"id":1,"x":12,"y":-4}],"sampleId":17}),
+        json!({"op":"frames","frames":[
+            {"nowMs":0,"contacts":[{"id":1,"x":0,"y":0}]},
+            {"nowMs":20,"contacts":[{"id":1,"x":12,"y":-4}],"sampleId":17},
+            {"nowMs":30,"contacts":[]}
+        ]}),
     );
     wait(|| {
         if snapshot.get("receipts").is_none() {

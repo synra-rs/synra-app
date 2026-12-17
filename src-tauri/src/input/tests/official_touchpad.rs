@@ -138,7 +138,7 @@ fn frame(state: &Arc<AppState>, token: &str, time: u64, contacts: Value) {
     invoke(
         state,
         token,
-        json!({"op":"frame","nowMs":time,"contacts":contacts}),
+        json!({"op":"frames","frames":[{"nowMs":time,"contacts":contacts}]}),
     );
 }
 
@@ -218,9 +218,7 @@ fn official_touchpad_controls_only_after_host_consent_and_releases_on_stop() {
     if std::env::var_os("SYNRA_INPUT_PROFILE").is_some() {
         diagnostics::profile(&phone, &token);
     }
-    frame(&phone, &token, 0, json!([{"id":1,"x":0,"y":0}]));
     diagnostics::check_move(&phone, &token);
-    frame(&phone, &token, 30, json!([]));
     frame(&phone, &token, 500, json!([{"id":2,"x":0,"y":0}]));
     frame(&phone, &token, 520, json!([]));
     frame(&phone, &token, 900, json!([{"id":3,"x":0,"y":0}]));
