@@ -53,20 +53,14 @@ pub fn plugins_consent_respond(
             .with_params(serde_json::json!({"pluginId": plugin_id, "detail": error.to_string()}))
     })?;
 
-    state
-        .db()
-        .record_grants(
-            &id.to_string(),
-            &decision.pairs(),
-            state.started_at_ms,
-            decision.digest(),
-        )
-        .map_err(internal)?;
-
-    if !state
-        .db()
-        .set_plugin_trusted(&id.to_string(), decision.trusted(), state.started_at_ms)
-        .map_err(internal)?
+    if !synra_core::plugin::commit_consent(
+        state.plugin_set().ok().map(AsRef::as_ref),
+        &state.db,
+        &id,
+        &decision,
+        state.started_at_ms,
+    )
+    .map_err(internal)?
     {
         return Err(
             IpcError::unknown(synra_protocol::ErrorCode::PluginNotInstalled)

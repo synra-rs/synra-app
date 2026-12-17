@@ -20,30 +20,20 @@ pub(crate) fn apply_lifecycle(state: &AppState, id: &PluginId) -> Result<(), Str
         // would make "the plugin is on but this build cannot run it" look like the switch did not take.
         return Ok(());
     };
-    let should_run = {
-        let db = state.db();
-        let rows = db
-            .plugins()
-            .map_err(|error| format!("the plugin rows could not be read: {error}"))?;
-        // The database lock is released before the set is taken: the two locks are never held in one order here, so
-        // there is no second order for another command to deadlock on.
-        drop(db);
-        rows.into_iter()
-            .find(|row| row.plugin_id == id.as_str())
-            .is_some_and(|row| row.should_run())
-    };
-    if !should_run {
-        apply_unload(state, id);
+    let revocations = revocations(state);
+    let mut set = plugins.lock();
+    // Match consent's lock order. A concurrent decision cannot retire a guest
+    // between checking its current authority and loading its replacement.
+    let allowed = state
+        .db()
+        .plugin_is_allowed(id.as_str())
+        .map_err(|error| format!("the plugin decision could not be read: {error}"))?;
+    if !allowed {
+        unload(state, id, Some(set));
         return Ok(());
     }
 
-    let revocations = revocations(state);
-    // ★ Read before the store lock, for the reason in `load_installed_plugins`: a host's locale may reach the store.
-    let activation = {
-        let set = plugins.lock();
-        synra_core::plugin::activation_config(set.host().as_ref())
-    };
-    let mut set = plugins.lock();
+    let activation = synra_core::plugin::activation_config(set.host().as_ref());
     // ★ A faulted plugin is retried as itself: clear the fault and call `activate` again. The old path unloaded and
     // reloaded it, which threw away the compiled artifact and the lifecycle record just to reach the same call. Only a
     // plugin the ladder actually faulted takes this path; every other reason to reload still reloads.
@@ -100,11 +90,23 @@ pub(crate) fn apply_lifecycle(state: &AppState, id: &PluginId) -> Result<(), Str
 
 /// Drops one plugin's compiled form and its place in the load report.
 pub(crate) fn apply_unload(state: &AppState, id: &PluginId) {
-    if let Ok(plugins) = state.plugin_set() {
-        // ★ `deactivate` first: it is the plugin's one chance to release what it holds, and the loader that started it
-        // is what has to stop it. The set's lock is released by the guard leaving this block, before the report's lock.
+    unload(
+        state,
+        id,
+        state.plugin_set().ok().map(|plugins| plugins.lock()),
+    );
+}
+
+fn unload(
+    state: &AppState,
+    id: &PluginId,
+    set: Option<parking_lot::MutexGuard<'_, synra_core::dispatch::PluginSet>>,
+) {
+    // Let a running guest release its resources before dropping the runtime
+    // lock and taking the independent load-report lock.
+    if let Some(mut set) = set {
         let now = u64::try_from(synra_store::sqlite::now_ms()).unwrap_or(0);
-        synra_core::plugin::deactivate(&mut plugins.lock(), id, now);
+        synra_core::plugin::deactivate(&mut set, id, now);
     }
     state.plugin_loads.lock().record_unloaded(id);
 }

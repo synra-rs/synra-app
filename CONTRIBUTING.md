@@ -77,7 +77,7 @@ cargo test --no-default-features --features hotkey-plugin-tests --manifest-path 
 ```
 
 这些 opt-in 检查覆盖生产安装、授权、启用、页面 RPC 和 Wasm；输入验收替换最后的平台适配器。
-Hotkey 验收使用两个独立宿主和本机 TCP 回环，关闭按键模拟，检查拒绝原因能否通过回执返回页面。
+Hotkey 验收使用两个独立宿主和本机 TCP 回环。测试记录 X11 按键命令，不触发系统输入，检查成功、平台拒绝、请求在途撤权及重新授权。设置 `SYNRA_HOTKEY_PROFILE=1` 并在上述命令后追加 `-- --nocapture --test-threads=1` 可分别测量成功和拒绝各 100 次。
 Touchpad 验收还检查采样编号能否经 Wasm 和执行确认回到页面。设置 `$env:SYNRA_INPUT_PROFILE = '1'` 后给上述 Touchpad 命令追加 `-- --nocapture`，可分别查看 240 次动作声明查询和热态状态调用的耗时分布。后者包含前者，不含 WebView 传输。
 它们分别证明调用链，不能代替实体手机、原生窗口或物理鼠标验收。
 
