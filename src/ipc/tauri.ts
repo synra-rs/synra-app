@@ -25,6 +25,8 @@
  */
 
 import type { Bridge } from './client'
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 
 /**
  * Whether a Tauri shell is hosting this page.
@@ -41,20 +43,7 @@ export function hasTauriInternals(candidate: unknown = globalThis): boolean {
   return typeof internals === 'object' && internals !== null
 }
 
-/**
- * The part of Tauri's JavaScript API this bridge uses, as a value.
- *
- * # Why the bridge takes this rather than importing it
- *
- * Two reasons, and the second is the one that matters:
- *
- * 1. `@tauri-apps/api` reads `window.__TAURI_INTERNALS__` when the **module** loads, so importing it eagerly in a
- *    browser — the dev server, a component test — either throws or leaves the module holding `undefined`. The second is
- *    worse than the first: the failure moves from "this module cannot load here" to "the first call did nothing".
- * 2. It is the only way to test what this class *adds*. Everything below is delegation except one line — unwrapping the
- *    event — and that line is exactly where the two bridges could stop being interchangeable. A test that cannot
- *    substitute the API cannot reach it, and would end up asserting on a copy of the rule instead of the rule.
- */
+/** Narrow injection point for tests. Only calling these functions requires a native host. */
 export interface TauriApi {
   /** Tauri's `invoke`. */
   invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>
@@ -65,45 +54,20 @@ export interface TauriApi {
   ) => Promise<() => void>
 }
 
-/** The real API, loaded on first use. */
-async function realApi(): Promise<TauriApi> {
-  const [{ invoke }, { listen }] = await Promise.all([
-    import('@tauri-apps/api/core'),
-    import('@tauri-apps/api/event')
-  ])
-  return {
-    invoke: (command, args) => invoke(command, args),
-    listen: (event, handler) => listen(event, handler)
-  }
-}
+// Every native startup needs both functions before the dashboard can finish its first read.
+// Static imports let the bundler include just those exports without a second WebView request.
+const nativeApi: TauriApi = { invoke, listen }
 
-/**
- * The bridge over Tauri's IPC.
- */
 export class TauriKernel implements Bridge {
-  /// The loaded API, kept so the dynamic import happens once.
-  ///
-  /// Memoised as the **promise** rather than the value, so two calls arriving before the first import resolves share one
-  /// load instead of starting a second. A rejected promise is kept too: this bridge is only constructed when a shell is
-  /// present, so a load that failed is a fact about the process rather than something a retry would fix, and re-importing
-  /// per call would turn one clear failure into a per-command one.
-  private loaded: Promise<TauriApi> | undefined
-
-  constructor(private readonly load: () => Promise<TauriApi> = realApi) {}
-
-  private api(): Promise<TauriApi> {
-    this.loaded ??= this.load()
-    return this.loaded
-  }
+  constructor(private readonly api: TauriApi = nativeApi) {}
 
   /** Calls a kernel command. */
   async invoke(command: string, args?: Readonly<Record<string, unknown>>): Promise<unknown> {
-    const api = await this.api()
     // Passing `undefined` rather than `{}` matters: a command with no parameters and a command given an empty object are
     // different calls on Tauri's side.
     return args === undefined
-      ? api.invoke(command)
-      : api.invoke(command, { ...args })
+      ? this.api.invoke(command)
+      : this.api.invoke(command, { ...args })
   }
 
   /**
@@ -115,8 +79,7 @@ export class TauriKernel implements Bridge {
    * test, which is the direction of failure that survives longest.
    */
   async listen(event: string, handler: (payload: unknown) => void): Promise<() => void> {
-    const api = await this.api()
-    return api.listen(event, (delivered) => {
+    return this.api.listen(event, (delivered) => {
       handler(delivered.payload)
     })
   }

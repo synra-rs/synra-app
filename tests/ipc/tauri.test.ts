@@ -102,7 +102,7 @@ describe('what the Tauri bridge adds on top of the API', () => {
     // ★ A command with no parameters and a command handed `{}` are different calls on Tauri's side, so the bridge must
     // not helpfully supply an empty object.
     const { api, calls } = aRecordingApi()
-    await new TauriKernel(() => Promise.resolve(api)).invoke('identity_get')
+    await new TauriKernel(api).invoke('identity_get')
 
     expect(calls).toEqual([
       ['identity_get']
@@ -111,7 +111,7 @@ describe('what the Tauri bridge adds on top of the API', () => {
 
   it('passes the arguments it was given', async () => {
     const { api, calls } = aRecordingApi()
-    await new TauriKernel(() => Promise.resolve(api)).invoke('devices_forget', { deviceId: 'dev_1' })
+    await new TauriKernel(api).invoke('devices_forget', { deviceId: 'dev_1' })
 
     expect(calls).toEqual([
       [
@@ -128,7 +128,7 @@ describe('what the Tauri bridge adds on top of the API', () => {
     // longest, because the tests are the thing that would have caught it.
     const { api, deliver, calls } = aRecordingApi()
     const seen: unknown[] = []
-    await new TauriKernel(() => Promise.resolve(api)).listen('kernel-event', (payload) => {
+    await new TauriKernel(api).listen('kernel-event', (payload) => {
       seen.push(payload)
     })
 
@@ -143,37 +143,30 @@ describe('what the Tauri bridge adds on top of the API', () => {
     expect(seen[0]).not.toHaveProperty('payload')
   })
 
-  it('loads the API once rather than once per call', async () => {
-    // The loader is a dynamic import, and a bridge that re-imported per call would make every command pay for a module
-    // resolution. Asserted with a counter rather than by timing, because the cost is not what matters — the shape is.
-    const load = vi.fn(() => Promise.resolve(aRecordingApi().api))
-    const bridge = new TauriKernel(load)
-
-    await bridge.invoke('identity_get')
-    await bridge.invoke('plugins_list')
-    await bridge.listen('kernel-event', () => undefined)
-
-    expect(load).toHaveBeenCalledTimes(1)
-  })
-
-  it('shares one load between two calls that arrive together', async () => {
-    // ★ Memoising the **promise** rather than the resolved value is what makes this true, and a test of sequential calls
-    // cannot see the difference. Two commands issued in the same tick are the ordinary case — a page that loads and asks
-    // for its identity and its devices at once — and without it each would start its own import.
-    let resolve: (api: TauriApi) => void = () => undefined
-    const load = vi.fn(
-      () =>
-        new Promise<TauriApi>((settle) => {
-          resolve = settle
-        })
-    )
-    const bridge = new TauriKernel(load)
-
+  it('starts both dashboard reads immediately using the injected bridge', async () => {
+    const { api, calls } = aRecordingApi()
+    const bridge = new TauriKernel(api)
     const first = bridge.invoke('identity_get')
     const second = bridge.invoke('devices_snapshot')
-    resolve(aRecordingApi().api)
+    expect(calls).toEqual([
+      ['identity_get'],
+      ['devices_snapshot']
+    ])
     await Promise.all([first, second])
+  })
 
-    expect(load).toHaveBeenCalledTimes(1)
+  it('resolves the native host at call time even if it was absent at module load', async () => {
+    const invoke = vi.fn().mockResolvedValue('ready')
+    const bridge = new TauriKernel()
+    vi.stubGlobal('window', {
+      __TAURI_INTERNALS__: { invoke }
+    })
+    try {
+      await expect(bridge.invoke('identity_get')).resolves.toBe('ready')
+      expect(invoke).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

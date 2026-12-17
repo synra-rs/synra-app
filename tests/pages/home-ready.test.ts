@@ -2,8 +2,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { observeHomeReady } from '@/composables/use-home-ready'
 
-const emitTo = vi.hoisted(() => vi.fn())
-vi.mock('@tauri-apps/api/event', () => ({ emitTo }))
+const emitTo = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
+vi.mock('@tauri-apps/api/event', () => ({
+  emitTo,
+  listen: vi.fn()
+}))
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -33,7 +36,6 @@ it('reports one live dashboard after rendering and cancels abandoned frames', as
   expect(frame).toHaveBeenCalledTimes(2)
   const render = vi.mocked(requestAnimationFrame).mock.calls[1]![0]
   render(16)
-  await vi.dynamicImportSettled()
   expect(emitTo).toHaveBeenCalledWith({ kind: 'App' }, 'synra-home-ready')
   home.stop()
   const revisit = await visit()

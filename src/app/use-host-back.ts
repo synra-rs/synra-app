@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import type { Router } from 'vue-router'
 import type { HostEnvironment } from './host-environment'
+import { exit, onBackButtonPress } from '@tauri-apps/api/app'
 import { watch } from 'vue'
 import { dismissActiveDialog } from '../stores/dialogs'
 import { createHostBackHandler } from './back'
@@ -14,7 +15,6 @@ export function useHostBack(environment: Readonly<Ref<HostEnvironment | undefine
     if (!enabled)
       return
     onCleanup(subscribeWhileActive(async (isActive) => {
-      const { exit, onBackButtonPress } = await import('@tauri-apps/api/app')
       const handle = createHostBackHandler({
         dismissDialog: dismissActiveDialog,
         currentRoute: () => router.currentRoute.value,

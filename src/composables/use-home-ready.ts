@@ -1,4 +1,5 @@
 import type { Ref } from 'vue'
+import { emitTo } from '@tauri-apps/api/event'
 import { watch } from 'vue'
 import { hasTauriInternals } from '../ipc/tauri'
 
@@ -14,8 +15,7 @@ export function observeHomeReady(loaded: Ref<boolean>) {
       return
     const frame = requestAnimationFrame(() => {
       reported = true
-      void import('@tauri-apps/api/event')
-        .then(({ emitTo }) => emitTo({ kind: 'App' }, 'synra-home-ready'))
+      void emitTo({ kind: 'App' }, 'synra-home-ready')
         .catch(() => { /* Diagnostics must never block startup. */ })
     })
     cleanup(() => cancelAnimationFrame(frame))
