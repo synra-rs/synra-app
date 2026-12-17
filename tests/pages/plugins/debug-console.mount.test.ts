@@ -5,14 +5,22 @@ import { publishWireLine } from '@/debug/wire-stream'
 import { DebugConsole, terminalState } from './overlay-terminal.testkit'
 import { messages } from './workflow.testkit'
 
+async function openTerminal(bubble: HTMLButtonElement): Promise<void> {
+  // The terminal and its addons load via dynamic imports. Wait for this mount's
+  // constructor so a previous console cannot satisfy the next assertion.
+  terminalState.last = undefined
+  bubble.click()
+  await vi.waitFor(() => expect(terminalState.last).toBeDefined())
+  await flushPromises()
+}
+
 it('dismisses the console from the mask and returns focus to the wire bubble', async () => {
   const debug = mount(DebugConsole, { attachTo: document.body })
   try {
     const bubble = [
       ...document.querySelectorAll<HTMLButtonElement>('button')
     ].find(button => button.getAttribute('aria-label') === messages.debug.open)!
-    bubble.click()
-    await flushPromises()
+    await openTerminal(bubble)
     const layer = document.querySelector('.debug-layer')!
     expect(layer.querySelector('.debug-head button')).not.toBeNull()
     expect(layer.querySelector('.app-bottom-sheet-handle')).not.toBeNull()
@@ -31,8 +39,7 @@ it('opens the terminal search with Ctrl-F and closes it with Escape', async () =
     const bubble = [
       ...document.querySelectorAll<HTMLButtonElement>('button')
     ].find(button => button.getAttribute('aria-label') === messages.debug.open)!
-    bubble.click()
-    await flushPromises()
+    await openTerminal(bubble)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true }))
     await flushPromises()
     const input = document.querySelector<HTMLInputElement>('.debug-search-input')
@@ -53,8 +60,7 @@ it('keeps the wire terminal read-only and screen-reader accessible', async () =>
     const bubble = [
       ...document.querySelectorAll<HTMLButtonElement>('button')
     ].find(button => button.getAttribute('aria-label') === messages.debug.open)!
-    bubble.click()
-    await flushPromises()
+    await openTerminal(bubble)
     expect(terminalState.last?.options.disableStdin).toBe(true)
     expect(terminalState.last?.options.screenReaderMode).toBe(true)
   }
@@ -83,8 +89,7 @@ it('filters the terminal view by peer without dropping history', async () => {
     const bubble = [
       ...document.querySelectorAll<HTMLButtonElement>('button')
     ].find(button => button.getAttribute('aria-label') === messages.debug.open)!
-    bubble.click()
-    await flushPromises()
+    await openTerminal(bubble)
     expect(terminalState.last?.writes.join('')).toContain('event.a')
     expect(terminalState.last?.writes.join('')).toContain('event.b')
 
@@ -117,8 +122,7 @@ it('keeps the terminal at history while reporting new lines', async () => {
     const bubble = [
       ...document.querySelectorAll<HTMLButtonElement>('button')
     ].find(button => button.getAttribute('aria-label') === messages.debug.open)!
-    bubble.click()
-    await flushPromises()
+    await openTerminal(bubble)
     terminalState.last!.buffer.active.baseY = 4
     terminalState.last!.buffer.active.viewportY = 0
     publishWireLine({
@@ -149,8 +153,7 @@ it('copies selected terminal text when a selection exists', async () => {
     const bubble = [
       ...document.querySelectorAll<HTMLButtonElement>('button')
     ].find(button => button.getAttribute('aria-label') === messages.debug.open)!
-    bubble.click()
-    await flushPromises()
+    await openTerminal(bubble)
     terminalState.last!.selection = 'selected wire line'
     const summary = document.querySelector<HTMLElement>('.debug-tools-summary')!
     summary.click()
@@ -182,8 +185,7 @@ it('opens correlation details when a metadata line is clicked', async () => {
       traceId: 'trace-1',
       requestId: 'request-1'
     })
-    bubble.click()
-    await flushPromises()
+    await openTerminal(bubble)
     const output = terminalState.last?.writes.join('') ?? ''
     const marker = 'synra-wire:'
     const start = output.indexOf(marker)
