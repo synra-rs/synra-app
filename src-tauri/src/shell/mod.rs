@@ -55,6 +55,8 @@ mod clock;
 mod discovery;
 mod integrations;
 mod package;
+#[cfg(all(windows, feature = "official-plugin-tests"))]
+pub(crate) mod plugin_probe;
 mod plugins;
 mod runtime;
 mod startup;

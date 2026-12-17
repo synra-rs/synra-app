@@ -10,10 +10,19 @@ use crate::{commands, state::AppState};
 /// that took a plugin id could not tell them apart.
 #[tauri::command]
 pub fn plugin_ui_ready(
+    webview: tauri::Webview,
     state: tauri::State<'_, std::sync::Arc<AppState>>,
     label: String,
 ) -> Result<(), IpcError> {
-    commands::plugin_ui::plugin_ui_ready(&state, &label)
+    if webview.label() != label {
+        return Err(IpcError::unknown(
+            synra_protocol::ErrorCode::CapabilityDenied,
+        ));
+    }
+    commands::plugin_ui::plugin_ui_ready(&state, &label)?;
+    #[cfg(all(windows, feature = "official-plugin-tests"))]
+    crate::shell::plugin_probe::ready(&webview);
+    Ok(())
 }
 
 /// Answers one call from a plugin page.

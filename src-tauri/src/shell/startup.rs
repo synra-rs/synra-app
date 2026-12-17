@@ -75,9 +75,25 @@ pub(super) fn observe_home(app: &tauri::App, state: &std::sync::Arc<AppState>, s
     use tauri::Listener as _;
 
     let weak = std::sync::Arc::downgrade(state);
+    #[cfg(target_os = "android")]
+    let handle = app.handle().clone();
     app.once("synra-home-ready", move |_| {
         if let Some(state) = weak.upgrade() {
             record_startup_phase(&state, "home_ready", started);
+            // Report the settled dashboard separately from Android's first Activity frame.
+            #[cfg(target_os = "android")]
+            if let Some(home) = handle.get_webview("main") {
+                let _ = home.with_webview(|view| {
+                    view.jni_handle().exec(|env, activity, _| {
+                        if env
+                            .call_method(activity, "reportFullyDrawn", "()V", &[])
+                            .is_err()
+                        {
+                            let _ = env.exception_clear();
+                        }
+                    });
+                });
+            }
         }
     });
 }

@@ -1,11 +1,13 @@
 # Windows PowerShell 7. Run from the repository root after building the frontend.
 param(
     [ValidateRange(1, 100)][int] $Runs = 20,
-    [ValidateRange(0, 840)][int] $IdleSeconds = 0
+    [ValidateRange(0, 840)][int] $IdleSeconds = 0,
+    [string] $HotkeyPackage
 )
 
 $ErrorActionPreference = 'Stop'
-$profileName = 'com.synra.startup-probe'
+if ($HotkeyPackage -and $IdleSeconds) { throw 'Run the idle and plugin probes separately' }
+$profileName = if ($HotkeyPackage) { 'com.synra.ui-probe' } else { 'com.synra.startup-probe' }
 $profilePath = Join-Path $env:APPDATA $profileName
 $binary = Join-Path $PSScriptRoot '../src-tauri/target/release/synra-app.exe'
 
@@ -61,8 +63,18 @@ function Measure-ProbeIdle([int] $RootId) {
 
 $config = $env:TAURI_CONFIG
 $hold = $env:SYNRA_PROBE_HOLD_SECONDS
+$previousPackage = $env:SYNRA_PROBE_HOTKEY
 try {
-    $env:TAURI_CONFIG = '{"identifier":"com.synra.startup-probe","plugins":{"deep-link":{"desktop":{"schemes":[]}}}}'
+    $env:SYNRA_PROBE_HOTKEY = $null
+    if ($HotkeyPackage) {
+        cargo run --locked --no-default-features --manifest-path src-tauri/Cargo.toml --example plugin_probe_fixture -- (Resolve-Path -LiteralPath $HotkeyPackage).Path
+        if ($LASTEXITCODE) { throw 'UI fixture build failed' }
+        $env:SYNRA_PROBE_HOTKEY = (Resolve-Path src-tauri/target/ui-probe).Path
+    }
+    $env:TAURI_CONFIG = @{
+        identifier = $profileName
+        plugins = @{ 'deep-link' = @{ desktop = @{ schemes = @() } } }
+    } | ConvertTo-Json -Depth 5 -Compress
     cargo build --locked --release --manifest-path src-tauri/Cargo.toml --bin synra-app --features 'tauri/custom-protocol,official-plugin-tests' --target-dir src-tauri/target
     if ($LASTEXITCODE) { throw 'Probe build failed' }
     for ($i = 1; $i -le $Runs; $i++) {
@@ -77,11 +89,22 @@ try {
             Measure-ProbeIdle $process.Id
         }
         if (!$process.WaitForExit(60000) -or $process.ExitCode -ne 0) {
-            throw "Probe failed on run $i"
+            Get-Content -LiteralPath (Join-Path $profilePath 'crash.log') -Tail 3 | Write-Warning
+            throw "Probe failed on run $i with exit code $($process.ExitCode)"
         }
         $sample = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
         $ready = [DateTime]::UnixEpoch.AddTicks($sample.readyUs * 10)
         if ($ready -lt $started) { throw 'Stale readiness sample' }
+        if ($HotkeyPackage) {
+            $file = Join-Path $profilePath "plugin-$($process.Id).json"
+            $plugin = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+            [pscustomobject]@{
+                Run = $i
+                FirstMs = $plugin.firstUs / 1000
+                ReopenedMs = $plugin.reopenedUs / 1000
+            }
+            continue
+        }
         [pscustomobject]@{
             Run = $i
             ProcessMs = ($ready - $started).TotalMilliseconds
@@ -92,5 +115,6 @@ try {
 }
 finally {
     $env:TAURI_CONFIG = $config
+    $env:SYNRA_PROBE_HOTKEY = $previousPackage
     $env:SYNRA_PROBE_HOLD_SECONDS = $hold
 }

@@ -14,13 +14,19 @@ pub(super) fn requested(app: &tauri::App) -> Result<bool, String> {
         .get("deep-link")
         .and_then(|config| config.pointer("/desktop/schemes"))
         .and_then(serde_json::Value::as_array);
-    if config.identifier != "com.synra.startup-probe" || !schemes.is_some_and(Vec::is_empty) {
+    let expected = if std::env::var_os("SYNRA_PROBE_HOTKEY").is_some() {
+        super::plugin_probe::PROFILE
+    } else {
+        "com.synra.startup-probe"
+    };
+    if config.identifier != expected || !schemes.is_some_and(Vec::is_empty) {
         return Err("startup probe requires an isolated profile and no deep links".to_owned());
     }
     Ok(true)
 }
 
 pub(super) fn observe(app: &tauri::App, started: Instant) -> Result<(), String> {
+    let package = std::env::var_os("SYNRA_PROBE_HOTKEY").map(std::path::PathBuf::from);
     let hold = std::env::var("SYNRA_PROBE_HOLD_SECONDS")
         .ok()
         .and_then(|seconds| seconds.parse::<u64>().ok())
@@ -48,6 +54,13 @@ pub(super) fn observe(app: &tauri::App, started: Instant) -> Result<(), String> 
         .name("synra-startup-probe".to_owned())
         .spawn(move || {
             if receive.recv_timeout(Duration::from_secs(15)) == Ok(true) {
+                if let Some(path) = package
+                    && let Err(error) = super::plugin_probe::measure(&handle, &path)
+                {
+                    crate::crash::note(&error);
+                    handle.exit(2);
+                    return;
+                }
                 std::thread::sleep(Duration::from_secs(hold));
                 handle.exit(0);
             } else {

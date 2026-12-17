@@ -60,6 +60,15 @@ pub fn open(
     // MainActivity is singleTask: reusing it replaces the host page and leaves no back stack.
     #[cfg(target_os = "android")]
     let builder = builder.activity_name("PluginActivity");
+    #[cfg(all(windows, feature = "official-plugin-tests"))]
+    let builder = if app
+        .try_state::<crate::shell::plugin_probe::Probe>()
+        .is_some()
+    {
+        builder.visible(false).focused(false)
+    } else {
+        builder
+    };
     let window = builder.build().map_err(|error| {
         // The reservation `open_request` made must not outlive a window that was never built: otherwise every
         // failed open would leave the plugin permanently "already open" with no window to focus.
