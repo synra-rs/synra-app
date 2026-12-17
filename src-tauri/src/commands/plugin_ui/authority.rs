@@ -10,6 +10,23 @@ pub(super) fn refused() -> IpcError {
         .with_params(serde_json::json!({"reason":"this page holds no live session"}))
 }
 
+#[cfg(any(feature = "tauri-shell", test))]
+pub(super) fn validate_page(
+    state: &AppState,
+    label: &str,
+    nonce: u128,
+) -> Result<(HostedUi, ValidatedSession), IpcError> {
+    let entry = state
+        .hosted_ui
+        .lock()
+        .get(label)
+        .filter(|entry| entry.nonce == nonce)
+        .cloned()
+        .ok_or_else(refused)?;
+    let session = validate(state, &entry)?;
+    Ok((entry, session))
+}
+
 pub(super) fn validate(state: &AppState, entry: &HostedUi) -> Result<ValidatedSession, IpcError> {
     let current = state
         .db()

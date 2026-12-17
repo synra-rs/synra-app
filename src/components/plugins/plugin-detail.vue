@@ -48,9 +48,14 @@
             <PluginEnableSwitch :plugin="plugin" :library="library" />
           </div>
           <PluginOverview :plugin="plugin" />
-          <p v-if="plugin.hybrid" class="text-sm text-ink-dim mb-0 mt-3">
-            {{ messages.plugins.workflow.peerSetup }}
-          </p>
+          <div v-if="plugin.hybrid" class="mt-3 stack gap-2">
+            <p class="text-sm text-ink-dim m-0">
+              {{ messages.plugins.workflow.peerSetup }}
+            </p>
+            <button type="button" class="synra-button self-start" :disabled="busy" @click="action('sync')">
+              {{ messages.plugins.syncAction }}
+            </button>
+          </div>
           <button v-if="plugin.state === 'faulted'" type="button" class="synra-button mt-4" :disabled="busy" @click="library.retry(plugin)">
             {{ messages.plugins.retry }}
           </button>

@@ -15,7 +15,10 @@ const { call } = vi.hoisted(() => ({
   call: vi.fn()
 }))
 vi.mock('@/app/kernel', () => ({
-  kernel: { call }
+  kernel: {
+    call,
+    subscribe: async () => () => undefined
+  }
 }))
 
 afterEach(() => {

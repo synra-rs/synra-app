@@ -1,4 +1,4 @@
-//! Two independent application states, real Wasm and two loopback TCP connections.
+//! Two independent application states, real Wasm and loopback TCP connections.
 //! The receiver denies key simulation. No OS key events should ever be generated.
 
 use super::super::{
@@ -95,6 +95,17 @@ impl Peer {
         link.set_read_timeout(Some(LIMIT));
         let envelope = link.receive().unwrap();
         assert_eq!(envelope.event.as_str(), expected);
+        if expected == "_synra.plugin.status.request" {
+            let response = synra_core::plugin_sync::answer_plugin_status(
+                &self.state.db(),
+                &envelope,
+                host.lock().device_id(),
+                synra_store::sqlite::now_ms(),
+            )
+            .unwrap();
+            link.send(&response).unwrap();
+            return;
+        }
         self.events.receive_remote(&envelope, &link.peer()).unwrap();
     }
 }
@@ -144,6 +155,35 @@ async fn official_hotkey_notifies_the_page_only_after_a_remote_result_is_readabl
         .unwrap()
     };
     let target = pc.state.host.lock().device_id();
+    let prompt = |label: &str, args| super::super::sync_prompt(&phone.state, label, &token, &args);
+    assert_eq!(
+        prompt(&opened.label, json!({"deviceId":target})).unwrap(),
+        json!({"pluginId":ID,"deviceId":target})
+    );
+    assert!(prompt("main", json!({"deviceId":target})).is_err());
+    assert!(prompt(&opened.label, json!({"deviceId":target,"pluginId":ID})).is_err());
+    assert!(
+        prompt(
+            &opened.label,
+            json!({"deviceId":phone.state.host.lock().device_id()})
+        )
+        .is_err()
+    );
+    let probe = |args| plugin_ui_rpc(&phone.state, &token, "device.pluginStatus", &args);
+    for extra in [
+        json!({"deviceId":target,"pluginId":"other"}),
+        json!({"deviceId":target,"capability":"platform:control-pointer"}),
+        json!({"deviceId":target,"capability":"device:send:*"}),
+    ] {
+        assert!(probe(extra).is_err());
+    }
+    std::thread::scope(|scope| {
+        let worker =
+            scope.spawn(|| probe(json!({"deviceId":target,"capability":"platform:simulate-keys"})));
+        pc.receive(&mut requests, "_synra.plugin.status.request");
+        // This checks stored consent only. The system policy below still rejects execution.
+        assert_eq!(worker.join().unwrap().unwrap(), "enabled");
+    });
     let runs = match std::env::var("SYNRA_HOTKEY_PROFILE").as_deref() {
         Ok("1") => 100,
         _ => 0,

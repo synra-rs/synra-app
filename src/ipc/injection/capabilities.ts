@@ -17,6 +17,8 @@ import type { ClientFeature } from '@synra/client'
 
 export const BACKED: Readonly<Record<ClientFeature, boolean>> = {
   'device.onChange': true,
+  'device.pluginStatus': true,
+  'device.openPluginSync': true,
   'event.subscribe': true,
   'transfer.onProgress': true,
   'device.pick': false,

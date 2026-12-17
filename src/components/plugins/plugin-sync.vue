@@ -35,23 +35,29 @@
             <template v-if="report && selectedIds.includes(target.deviceId)">
               {{ report.failures?.some(failure => failure.deviceId === target.deviceId) ? messages.plugins.sync.targetFailed : messages.plugins.sync.targetDone }}
             </template>
+            <template v-else-if="!target.online">
+              {{ messages.plugins.sync.unknown }}
+            </template>
             <template v-else>
               {{ target.needsArtifact ? messages.plugins.sync.needed : messages.plugins.sync.current }}
+              <span v-if="target.version" class="block">{{ messages.plugins.version }} {{ target.version }}</span>
+              <span v-if="target.setup && target.setup !== 'enabled'" class="block">
+                {{ messages.plugins.sync[target.setup] }}
+              </span>
             </template>
-            <span v-if="target.version" class="block">{{ messages.plugins.version }} {{ target.version }}</span>
           </p>
         </li>
       </ul>
       <p v-if="plan && !plan.targets.length" class="text-base text-ink-dim m-0">
         {{ messages.plugins.sync.noDevices }}
       </p>
-      <p v-else-if="plan && !plan.targets.some(target => target.needsArtifact)" class="text-base text-ink-dim m-0">
+      <p v-else-if="plan && plan.targets.every(target => target.online && !target.needsArtifact)" class="text-base text-ink-dim m-0">
         {{ messages.plugins.syncNothing }}
       </p>
       <p v-else-if="plan && !plan.targets.some(target => target.needsArtifact && target.online) && !report" class="text-base text-ink-dim m-0">
         {{ messages.plugins.sync.noneOnline }}
       </p>
-      <RouterLink v-if="router && plan && !eligibleTargets.length && (!plan.targets.length || plan.targets.some(target => target.needsArtifact))" class="self-start" to="/devices">
+      <RouterLink v-if="router && plan && !eligibleTargets.length && (!plan.targets.length || plan.targets.some(target => !target.online))" class="self-start" to="/devices">
         {{ messages.devices.showDevices }}
       </RouterLink>
       <div v-if="report" class="stack gap-2" role="status" data-sync-report>
@@ -90,7 +96,7 @@
 import type { PluginSnapshot, SyncPlanDto, SyncReport } from '@synra/protocol'
 import type { Failure } from '../../features/plugins/actions'
 import type { usePluginOperations } from '../../features/plugins/operations'
-import { computed, inject, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { routerKey, RouterLink } from 'vue-router'
 import { kernel } from '../../app/kernel'
 import { useAnimatedDialog } from '../../composables/use-animated-dialog'
@@ -100,7 +106,8 @@ import AppDialog from '../AppDialog.vue'
 import DetailsButton from '../DetailsButton.vue'
 import ErrorNotice from '../ErrorNotice.vue'
 
-const props = defineProps<{ plugin: PluginSnapshot, operations: ReturnType<typeof usePluginOperations>, triggerless?: boolean, parentLayer?: symbol }>()
+const props = defineProps<{ plugin: PluginSnapshot, operations: ReturnType<typeof usePluginOperations>, triggerless?: boolean, parentLayer?: symbol, deviceId?: string }>()
+const emit = defineEmits<{ closed: [] }>()
 const router = inject(routerKey, null)
 const opened = ref(false)
 const { visible, close, finishClose } = useAnimatedDialog(50, release, {
@@ -150,6 +157,7 @@ async function release(): Promise<void> {
   opened.value = false
   await nextTick()
   trigger.value?.focus()
+  emit('closed')
 }
 
 async function readPlan(): Promise<void> {
@@ -157,11 +165,16 @@ async function readPlan(): Promise<void> {
     return
   const current = ++revision
   error.value = undefined
-  const outcome = await props.operations.run(props.plugin.pluginId, 'syncPlan', () => planSync(kernel, props.plugin.pluginId))
+  const outcome = await props.operations.run(props.plugin.pluginId, 'syncPlan', () => planSync(kernel, props.plugin.pluginId, props.deviceId))
   if (!alive || current !== revision || !outcome)
     return
   if (outcome.ok) {
-    plan.value = outcome.value
+    plan.value = props.deviceId === undefined
+      ? outcome.value
+      : {
+          ...outcome.value,
+          targets: outcome.value.targets.filter(target => target.deviceId === props.deviceId)
+        }
     selectedIds.value = eligibleTargets.value.filter(target => selectedIds.value.includes(target.deviceId)).map(target => target.deviceId)
     if (!selectedIds.value.length && eligibleTargets.value.length === 1)
       selectedIds.value = [eligibleTargets.value[0]!.deviceId]
@@ -226,6 +239,11 @@ function detailOf(value: unknown): string {
     ? value
     : JSON.stringify(value, null, 2) ?? ''
 }
+
+onMounted(() => {
+  if (props.deviceId)
+    void show()
+})
 
 defineExpose({ show })
 </script>

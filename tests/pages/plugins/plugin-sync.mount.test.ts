@@ -142,6 +142,8 @@ it('reads the plan when it opens, and offers to send when a target needs the art
     const targets = new DOMWrapper(document.body).find('[data-sync-targets]')
     expect(targets.exists(), 'the plan was not rendered').toBe(true)
     expect(targets.text()).toContain('Pixel 8')
+    expect(targets.text()).toContain('Plugin status unknown')
+    expect(targets.text().split('Needs plugin files')).toHaveLength(2)
     // One online target needs the artifact, so sending is meaningful.
     const start = new DOMWrapper(document.body).findAll('button').find(button => button.text() === 'Sync to 1 device')
     expect(start).toBeDefined()
@@ -162,6 +164,7 @@ it('does not offer to send when no online target needs anything', async () => {
           deviceId: 'd1',
           displayName: 'Pixel 8',
           online: true,
+          setup: 'disabled',
           needsArtifact: false
         }
       ]
@@ -173,6 +176,7 @@ it('does not offer to send when no online target needs anything', async () => {
     await flushPromises()
 
     const start = new DOMWrapper(document.body).findAll('button').find(button => button.text() === 'Start sync')
+    expect(document.body.textContent).toContain('Enable the plugin on this device.')
     expect(start, 'the send button should still be on screen').toBeDefined()
     expect(start!.attributes('disabled'), 'send must be disabled when nothing needs the artifact').toBeDefined()
   }

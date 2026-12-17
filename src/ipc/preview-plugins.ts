@@ -172,7 +172,7 @@ export class PreviewPlugins {
         return null
       case 'plugins_sync_plan': return {
         pluginId: id,
-        targets: DEVICES.filter(device => device.paired).map(device => ({
+        targets: DEVICES.filter(device => device.paired && (args.deviceId === undefined || args.deviceId === device.deviceId)).map(device => ({
           deviceId: device.deviceId,
           displayName: device.displayName,
           online: device.online,

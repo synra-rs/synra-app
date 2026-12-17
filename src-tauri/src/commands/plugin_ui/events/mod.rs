@@ -4,12 +4,11 @@ mod projection;
 mod selectors;
 mod streams;
 
-use crate::{AppState, state::HostedUi};
+use crate::AppState;
 use serde::Deserialize;
 use serde_json::Value;
 use std::time::Duration;
 use synra_ipc::{IpcError, PluginUiOp};
-use synra_plugin_ui::ValidatedSession;
 use synra_protocol::{ErrorCode, TransferId, inbound::HandlePattern};
 use uuid::Uuid;
 
@@ -67,22 +66,6 @@ fn invalid(error: impl std::fmt::Display) -> IpcError {
         .with_params(serde_json::json!({"reason": error.to_string()}))
 }
 
-fn validate_page(
-    state: &AppState,
-    label: &str,
-    nonce: u128,
-) -> Result<(HostedUi, ValidatedSession), IpcError> {
-    let entry = state
-        .hosted_ui
-        .lock()
-        .get(label)
-        .filter(|entry| entry.nonce == nonce)
-        .cloned()
-        .ok_or_else(authority::refused)?;
-    let session = authority::validate(state, &entry)?;
-    Ok((entry, session))
-}
-
 pub(crate) async fn dispatch_event_rpc(
     state: &AppState,
     label: &str,
@@ -111,7 +94,7 @@ async fn event_rpc(
     args: &Value,
 ) -> Result<Value, IpcError> {
     let nonce = token.parse().map_err(|_| invalid("invalid page token"))?;
-    let (entry, session) = validate_page(state, label, nonce)?;
+    let (entry, session) = authority::validate_page(state, label, nonce)?;
     match op {
         PluginUiOp::EventSubscribe => {
             let args: Subscribe = serde_json::from_value(args.clone()).map_err(invalid)?;
@@ -160,7 +143,7 @@ async fn event_rpc(
                 .stream(nonce, id)
                 .ok_or_else(|| invalid("the event stream has been closed"))?;
             let message = stream.poll(POLL_DEADLINE).await;
-            validate_page(state, label, nonce)?;
+            authority::validate_page(state, label, nonce)?;
             serde_json::to_value(message?).map_err(internal)
         }
         PluginUiOp::EventResync => {
@@ -172,7 +155,7 @@ async fn event_rpc(
                 .ok_or_else(|| invalid("the event stream has been closed"))?;
             let _projection = state.plugin_events.projection.lock();
             let snapshots = projection::snapshots(state, &stream, &session)?;
-            validate_page(state, label, nonce)?;
+            authority::validate_page(state, label, nonce)?;
             serde_json::to_value(stream.reset(args.after_seq, snapshots)?).map_err(internal)
         }
         _ => Err(IpcError::unknown(ErrorCode::Unsupported)),

@@ -2,6 +2,7 @@
 
 <template>
   <div class="screen" :data-layout="layout.size" :data-navigation="layout.navigation" :data-keyboard-occluded="keyboardOccluded || undefined" :class="{ 'mobile-host': environment?.kind === 'mobile' }">
+    <PluginSyncPrompt />
     <TransferPrompt />
     <PairingPrompt />
     <InputPrompt />
@@ -38,6 +39,7 @@ import DebugConsole from './components/DebugConsole.vue'
 import InputPrompt from './components/InputPrompt.vue'
 import NoticeHost from './components/NoticeHost.vue'
 import PairingPrompt from './components/PairingPrompt.vue'
+import PluginSyncPrompt from './components/PluginSyncPrompt.vue'
 import SearchPalette from './components/SearchPalette.vue'
 import TransferPrompt from './components/TransferPrompt.vue'
 import { messages } from './messages'

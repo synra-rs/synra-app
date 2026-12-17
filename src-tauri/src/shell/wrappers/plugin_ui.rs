@@ -34,6 +34,46 @@ pub async fn plugin_ui_rpc(
     {
         return result;
     }
+    let op = synra_ipc::PluginUiOp::parse(&method);
+    if op == Some(synra_ipc::PluginUiOp::DeviceOpenPluginSync) {
+        use tauri::{Emitter as _, Manager as _};
+        let prompt = commands::plugin_ui::sync_prompt(&state, webview.label(), &token, &args)?;
+        let app = webview.app_handle();
+        app.emit_to(
+            tauri::EventTarget::webview_window("main"),
+            "synra-plugin-sync",
+            prompt,
+        )
+        .map_err(crate::state::internal)?;
+        #[cfg(desktop)]
+        crate::window::show_main(app);
+        #[cfg(target_os = "android")]
+        // Match PluginActivity's native Back button. The main Activity keeps its WebView.
+        webview
+            .with_webview(|view| {
+                view.jni_handle().exec(|env, activity, _| {
+                    if env.call_method(activity, "finish", "()V", &[]).is_err() {
+                        let _ = env.exception_clear();
+                    }
+                });
+            })
+            .map_err(crate::state::internal)?;
+        return Ok(serde_json::Value::Null);
+    }
+    if op == Some(synra_ipc::PluginUiOp::DevicePluginStatus) {
+        // Bound work before queueing. Keep the permit through the entire blocking socket operation.
+        static PROBES: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+        let permit = PROBES
+            .try_acquire()
+            .map_err(|_| IpcError::unknown(synra_protocol::ErrorCode::RateLimited))?;
+        let state = std::sync::Arc::clone(state.inner());
+        return tauri::async_runtime::spawn_blocking(move || {
+            let _permit = permit;
+            commands::plugin_ui::plugin_ui_rpc(&state, &token, &method, &args)
+        })
+        .await
+        .map_err(crate::state::internal)?;
+    }
     commands::plugin_ui::plugin_ui_rpc(state.inner(), &token, &method, &args)
 }
 

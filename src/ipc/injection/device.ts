@@ -1,13 +1,3 @@
-/**
- * The device namespace: the only group that answers from the kernel today.
- *
- * # Why a refusal stays a refusal here
- *
- * `list` is the one method with a real command behind it, and swallowing a kernel error into an empty list would be the
- * worst of both: the author's `try` never fires, the picker shows "no devices", and the real reason — a refused command,
- * a wedged store — is nowhere.
- */
-
 import type {
   ClientFeature,
   DeviceNamespace,
@@ -19,7 +9,7 @@ import type { DeviceId, PluginDevicesChanged } from '@synra/protocol'
 
 import type { InjectionContext } from './context'
 import { BACKED } from './capabilities'
-import { asSynraError, unsupported } from './errors'
+import { asSynraError, invalidArgument, unsupported } from './errors'
 import { decodeDevices, DEVICE_TOPIC } from './event/decode'
 
 /** The device namespace, over the bridge and the event namespace it reports changes through. */
@@ -28,10 +18,6 @@ export function createDeviceNamespace(
   event: EventNamespace
 ): DeviceNamespace {
   return {
-    // ★ The only namespace that answers from the kernel today — and it answers through the plugin channel, not through
-    // the host's own commands. `devices_snapshot` is a **Host** command; a plugin page reaching it would be the exact
-    // separation `command.rs` says the two interfaces exist to prevent. `plugin_ui_rpc` takes the token, checks the
-    // session and returns the four fields a plugin may see.
     list: async (): Promise<DeviceTarget[]> => {
       const targets = await context.bridge
         .invoke('plugin_ui_rpc', { token: context.token, method: 'device.list', args: {} })
@@ -43,6 +29,34 @@ export function createDeviceNamespace(
           throw asSynraError(reason)
         })
       return decodeDevices(targets)
+    },
+    pluginStatus: async (deviceId, capability) => {
+      const status = await context.bridge.invoke('plugin_ui_rpc', {
+        token: context.token,
+        method: 'device.pluginStatus',
+        args: { deviceId, capability }
+      }).catch((reason: unknown) => {
+        throw asSynraError(reason)
+      })
+      switch (status) {
+        case 'missing':
+        case 'awaitingConsent':
+        case 'disabled':
+        case 'permissionRequired':
+        case 'enabled':
+          return status
+        default:
+          throw invalidArgument('Invalid peer plugin status')
+      }
+    },
+    openPluginSync: async (deviceId) => {
+      await context.bridge.invoke('plugin_ui_rpc', {
+        token: context.token,
+        method: 'device.openPluginSync',
+        args: { deviceId }
+      }).catch((reason: unknown) => {
+        throw asSynraError(reason)
+      })
     },
     send: async () => {
       throw unsupported('device.send')

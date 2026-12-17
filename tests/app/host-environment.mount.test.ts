@@ -15,7 +15,10 @@ const native = vi.hoisted(() => ({
   window: vi.fn()
 }))
 vi.mock('@/app/kernel', () => ({
-  kernel: { call: native.call }
+  kernel: {
+    call: native.call,
+    subscribe: async () => () => undefined
+  }
 }))
 vi.mock('@tauri-apps/api/app', () => ({ onBackButtonPress: native.listenBack, exit: native.exit }))
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: native.window }))

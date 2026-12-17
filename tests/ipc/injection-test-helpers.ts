@@ -112,6 +112,8 @@ export const CALLS: Readonly<Record<ClientFeature, (synra: SynraClient) => Promi
     })
     off()
   },
+  'device.openPluginSync': async synra => synra.device.openPluginSync('peer'),
+  'device.pluginStatus': async synra => synra.device.pluginStatus('peer'),
   'device.pick': async synra => synra.device.pick(),
   'transfer.onProgress': async (synra) => {
     // ★ The id comes first. A call written the other way round typechecks against a one-argument signature and then
@@ -128,6 +130,8 @@ export const CALLS: Readonly<Record<ClientFeature, (synra: SynraClient) => Promi
 /** Every feature the interface declares, so a new one cannot be added without a test noticing. */
 export const FEATURES: readonly ClientFeature[] = [
   'device.onChange',
+  'device.pluginStatus',
+  'device.openPluginSync',
   'device.pick',
   'transfer.onProgress',
   'event.subscribe',

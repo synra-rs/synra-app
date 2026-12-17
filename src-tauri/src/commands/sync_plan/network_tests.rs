@@ -46,6 +46,17 @@ fn a_sync_plan_uses_a_rediscovered_listener_after_the_peer_changes_ports() {
         .listen_nonblocking()
         .expect("bounded accept");
     let peer = remote.host.lock().device_id();
+    remote
+        .db()
+        .pair_device(&Paired {
+            device_id: state.host.lock().device_id().to_string(),
+            display_name: "Phone".to_owned(),
+            platform: "android".to_owned(),
+            features: "[]".to_owned(),
+            paired_at_ms: 1_000,
+            address: None,
+        })
+        .expect("mutual pairing");
     state
         .db()
         .pair_device(&Paired {
@@ -68,32 +79,54 @@ fn a_sync_plan_uses_a_rediscovered_listener_after_the_peer_changes_ports() {
             if let Some(stream) = remote.host.lock().try_accept().expect("accept poll") {
                 break stream;
             }
-            assert!(Instant::now() < deadline, "no incoming inventory request");
+            assert!(Instant::now() < deadline, "no incoming status request");
             std::thread::sleep(Duration::from_millis(5));
         };
         let (parts, flags) = remote.host.lock().dialling_parts();
         let mut link = parts
-            .accept_stream(stream, flags, unix_millis())
+            .accept_stream(
+                stream,
+                flags,
+                synra_core::reading_millis(synra_store::sqlite::now_ms()),
+            )
             .expect("Hello")
             .into_link();
         link.set_read_timeout(Some(Duration::from_secs(3)));
-        let request = link.receive().expect("inventory request");
-        let response = synra_core::plugin_sync::answer_plugin_list(
+        let request = link.receive().expect("status request");
+        let response = synra_core::plugin_sync::answer_plugin_status(
             &remote.db(),
             &request,
             peer,
             synra_store::sqlite::now_ms(),
         )
-        .expect("inventory answer");
+        .expect("status answer");
         link.send(&response).expect("answer sent");
     });
-    let plan = plugins_sync_plan(&state, PLUGIN);
+    let other = crate::testing::state().host.lock().device_id();
+    assert_eq!(
+        plugins_sync_plan(&state, PLUGIN, Some(other))
+            .unwrap_err()
+            .code,
+        ErrorCode::NotPaired
+    );
+    state
+        .db()
+        .pair_device(&Paired {
+            device_id: other.to_string(),
+            display_name: "Other".to_owned(),
+            platform: "windows".to_owned(),
+            features: "[]".to_owned(),
+            paired_at_ms: 1_000,
+            address: None,
+        })
+        .unwrap();
+    let plan = plugins_sync_plan(&state, PLUGIN, Some(peer));
     serving.join().expect("bounded peer finished");
     let plan = plan.expect("sync plan");
     assert_eq!(plan.targets.len(), 1);
     assert!(plan.targets[0].online);
     assert!(
         !plan.targets[0].needs_artifact,
-        "remote inventory came from the new endpoint"
+        "remote status came from the new endpoint"
     );
 }

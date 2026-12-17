@@ -262,13 +262,17 @@ export const plugins = {
     planning: 'Reading target devices…',
     stale: 'The plan is out of date. Refresh it before syncing.',
     online: 'Online',
-    offline: 'Offline',
+    offline: 'No response',
+    unknown: 'Plugin status unknown',
+    awaitingConsent: 'Review permissions and enable the plugin on this device.',
+    disabled: 'Enable the plugin on this device.',
+    permissionRequired: 'Review the plugin permissions on this device.',
     needed: 'Needs plugin files',
-    current: 'Already has this version',
+    current: 'No update needed',
     targetFailed: 'Sync failed',
-    targetDone: 'Sync complete',
+    targetDone: 'Sync complete. Check permissions and enable the plugin on the receiving device.',
     noDevices: 'No paired device is available.',
-    noneOnline: 'The devices that need files are offline. Reconnect them and refresh the plan.',
+    noneOnline: 'Some devices did not respond. Check their connection and refresh the plan.',
     failureDetails: 'Failure details',
     close: 'Close',
     refresh: 'Refresh plan',
@@ -279,7 +283,7 @@ export const plugins = {
   },
   syncing: 'Syncing…',
   /** Nothing to send: every paired device already reported this version. */
-  syncNothing: 'Every paired device already has this version.',
+  syncNothing: 'No paired device needs an update.',
   /** The counts as one sentence, so the three numbers cannot be read as a list of separate outcomes. */
   syncDone: (updated: number, unchanged: number, failed: number): string =>
     `Synced: ${updated} updated, ${unchanged} already current, ${failed} failed.`

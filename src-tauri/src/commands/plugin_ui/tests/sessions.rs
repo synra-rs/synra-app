@@ -126,8 +126,24 @@ fn a_scoped_plugin_gets_a_window_label_without_a_slash() {
     );
     assert_ne!(
         label,
-        super::super::window_label_prefix(&synra_protocol::PluginId::parse("@other/hello").unwrap())
+        super::super::window_label_prefix(
+            &synra_protocol::PluginId::parse("@other/hello").unwrap()
+        )
     );
+}
+#[test]
+fn a_live_page_without_device_grants_cannot_request_a_sync_dialog() {
+    let (_root, state) = installed_with_ui();
+    let request = opened(&state, ID);
+    let token = state.hosted_ui.lock()[&request.label].nonce.to_string();
+    let denied = super::super::sync_prompt(
+        &state,
+        &request.label,
+        &token,
+        &serde_json::json!({"deviceId": "11111111-1111-4111-8111-111111111111"}),
+    )
+    .unwrap_err();
+    assert_eq!(denied.code, ErrorCode::CapabilityDenied);
 }
 
 #[test]

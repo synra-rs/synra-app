@@ -33,6 +33,21 @@ describe('client method, platform and grant queries', () => {
     }
   })
 
+  it('exposes only a single setup result and rejects unexpected payloads', async () => {
+    const invoke = vi.fn().mockResolvedValueOnce('permissionRequired').mockResolvedValueOnce({ version: '1' })
+    const ctx = context({
+      bridge: bridge({ invoke })
+    })
+    const client = createInjection(ctx)
+    await expect(client.device.pluginStatus('pc', 'platform:control-pointer')).resolves.toBe('permissionRequired')
+    expect(invoke).toHaveBeenCalledWith('plugin_ui_rpc', {
+      token: ctx.token,
+      method: 'device.pluginStatus',
+      args: { deviceId: 'pc', capability: 'platform:control-pointer' }
+    })
+    await expect(client.device.pluginStatus('pc')).rejects.toMatchObject({ code: 'invalid_argument' })
+  })
+
   it.each([
     { granted: false, platform: false, code: 'capability_denied' },
     { granted: false, platform: true, code: 'capability_denied' },

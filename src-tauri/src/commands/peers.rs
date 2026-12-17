@@ -51,26 +51,19 @@ pub(crate) fn resolve(
     host: &SharedHost,
     to: DeviceId,
 ) -> Result<SocketAddr, IpcError> {
-    let row = db
-        .lock()
-        .paired_devices()
-        .map_err(internal)?
-        .into_iter()
-        .find(|row| row.device_id == to.to_string() && !row.blocked)
-        .ok_or_else(|| {
-            IpcError::unknown(ErrorCode::Unsupported).with_params(
-                serde_json::json!({"deviceId": to, "reason": "it is not an approved peer"}),
-            )
-        })?;
+    let id = to.to_string();
     let current = host
         .lock()
         .recent_address(to, synra_store::sqlite::now_ms());
     if let Some(address) = current {
+        if !db.lock().is_paired_with(&id).map_err(internal)? {
+            return Err(IpcError::unknown(ErrorCode::NotPaired));
+        }
         return Ok(address);
     }
-    let stored = row.address.ok_or_else(|| {
+    let stored = db.lock().paired_address(&id).map_err(internal)?.ok_or_else(|| {
         IpcError::unknown(ErrorCode::Unsupported).with_params(
-            serde_json::json!({"deviceId": to, "reason": "it has no listening address"}),
+            serde_json::json!({"deviceId": to, "reason": "no approved listening address"}),
         )
     })?;
     stored.parse::<SocketAddr>().map_err(|error| {

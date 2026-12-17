@@ -253,8 +253,10 @@ export async function uninstall(client: KernelClient, pluginId: string, removeDa
  * `online: false`, and a page that ran without looking would send to nobody and report a screen of failures. The two
  * steps are the kernel's own split, and this module does not merge them.
  */
-export async function planSync(client: KernelClient, pluginId: string): Promise<Outcome<SyncPlanDto>> {
-  const answer = await client.call<SyncPlanDto>('plugins_sync_plan', { pluginId })
+export async function planSync(client: KernelClient, pluginId: string, deviceId?: string): Promise<Outcome<SyncPlanDto>> {
+  const answer = await client.call<SyncPlanDto>('plugins_sync_plan', deviceId === undefined
+    ? { pluginId }
+    : { pluginId, deviceId })
   return answer.ok
     ? { ok: true, value: answer.value }
     : {

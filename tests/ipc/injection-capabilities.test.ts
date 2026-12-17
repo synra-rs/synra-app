@@ -31,13 +31,20 @@ describe('what the host advertises and what it does', () => {
         switch (request?.method) {
           case 'event.subscribe': return 'stream'
           case 'event.unsubscribe': return null
+          case 'device.pluginStatus': return 'disabled'
+          case 'device.openPluginSync': return null
           case 'clipboard.read': return null
           case 'network.fetch': return { status: 200, headers: {}, body: 'ok' }
           default: throw new Error('unexpected command')
         }
       })
       const synra = createInjection(context({
-        granted: ['platform:read-clipboard', 'device:list', 'file:transfer:send'],
+        granted: [
+          'platform:read-clipboard',
+          'device:list',
+          'device:send:*',
+          'file:transfer:send'
+        ],
         bridge: bridge({ invoke })
       }))
       const advertised = synra.env.hostSupports(feature)

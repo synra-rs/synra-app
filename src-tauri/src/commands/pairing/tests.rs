@@ -10,6 +10,9 @@ use synra_protocol::session::PlatformKind;
 use super::*;
 use crate::{commands::devices::devices_snapshot, testing};
 
+#[cfg(feature = "official-plugin-tests")]
+mod emulator;
+
 const LIMIT: Duration = Duration::from_secs(5);
 
 struct Pair {

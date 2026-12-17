@@ -73,7 +73,7 @@ pub fn plugin_ui_rpc(
     };
     let entry = copy.ok_or_else(refused)?;
     let session = authority::validate(state, &entry)?;
-    let plugin_id = entry.plugin_id;
+    let plugin_id = &entry.plugin_id;
 
     let Some(op) = PluginUiOp::parse(method) else {
         return Err(
@@ -85,22 +85,25 @@ pub fn plugin_ui_rpc(
     };
 
     match op {
+        PluginUiOp::DevicePluginStatus => {
+            super::peer_status::check(state, &entry, &session, method, args)
+        }
         PluginUiOp::DeviceList => {
             require_grant(&session, "device:list", method)?;
             serde_json::to_value(device_targets(state)?).map_err(internal)
         }
-        PluginUiOp::StorageGet => storage_get(state, &session, &plugin_id, args),
-        PluginUiOp::StorageSet => storage_set(state, &session, &plugin_id, args),
-        PluginUiOp::StorageDelete => storage_delete(state, &session, &plugin_id, args),
-        PluginUiOp::StorageKeys => storage_keys(state, &session, &plugin_id, args),
-        PluginUiOp::StorageQuota => storage_quota(state, &session, &plugin_id),
+        PluginUiOp::StorageGet => storage_get(state, &session, plugin_id, args),
+        PluginUiOp::StorageSet => storage_set(state, &session, plugin_id, args),
+        PluginUiOp::StorageDelete => storage_delete(state, &session, plugin_id, args),
+        PluginUiOp::StorageKeys => storage_keys(state, &session, plugin_id, args),
+        PluginUiOp::StorageQuota => storage_quota(state, &session, plugin_id),
         PluginUiOp::ClipboardRead => clipboard_read(state, &session),
         PluginUiOp::ClipboardWrite => clipboard_write(state, &session, args),
         PluginUiOp::PlatformOpenUrl => platform_open_url(state, &session, args),
         PluginUiOp::PlatformNotify => platform_notify(state, &session, args),
-        PluginUiOp::NetworkFetch => network_fetch(state, &plugin_id, args),
-        PluginUiOp::SelfActions => self_actions(state, &plugin_id),
-        PluginUiOp::SelfInvoke => self_invoke(state, &plugin_id, args),
+        PluginUiOp::NetworkFetch => network_fetch(state, plugin_id, args),
+        PluginUiOp::SelfActions => self_actions(state, plugin_id),
+        PluginUiOp::SelfInvoke => self_invoke(state, plugin_id, args),
         PluginUiOp::TransferBegin => transfer_begin(state, &session, args),
         PluginUiOp::TransferChunk => transfer_chunk(state, &session, args),
         PluginUiOp::TransferFinish => transfer_finish(state, &session, args),

@@ -31,6 +31,9 @@ mod origin;
 
 const MAX_DEVICE_TARGETS: usize = 256;
 
+mod peer_status;
+#[cfg(any(feature = "tauri-shell", test))]
+pub(crate) use peer_status::sync_prompt;
 mod platform;
 mod rpc;
 mod storage;
