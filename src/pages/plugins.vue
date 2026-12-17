@@ -5,7 +5,7 @@
         {{ messages.plugins.publishers.title }}
         <span v-if="attentionCount" class="synra-pill" data-tone="warning" aria-hidden="true">{{ attentionCount }}</span>
       </button>
-      <button type="button" data-variant="primary" class="synra-button" aria-haspopup="dialog" data-testid="install-toggle" @click="installOpen = true">
+      <button ref="installTrigger" type="button" data-variant="primary" class="synra-button" aria-haspopup="dialog" data-testid="install-toggle" @click="installOpen = true">
         <span class="i-carbon-add" aria-hidden="true" />
         {{ messages.plugins.workflow.localInstall }}
       </button>
@@ -121,6 +121,7 @@ const category = computed(() => route.query.category === 'discover'
   : 'installed')
 const filter = ref('')
 const installOpen = ref(false)
+const installTrigger = ref<HTMLButtonElement>()
 const publishersOpen = ref(false)
 const filterInput = ref<HTMLInputElement>()
 const categoryItems = computed(() => [
@@ -216,6 +217,7 @@ async function leaveTarget(): Promise<void> {
     detailTrigger.focus()
   else
     filterInput.value?.focus()
+  detailTrigger = undefined
 }
 async function showSync(id: string): Promise<void> {
   syncId.value = id
@@ -251,6 +253,7 @@ async function installed(report: InstallReport): Promise<void> {
     pendingPublisher.value = { id: report.publisherId, fingerprint: report.fingerprint }
 }
 function finishConsent(id: string): void {
+  detailTrigger = installTrigger.value
   consentPluginId.value = ''
   library.note = messages.plugins.workflow.approvedHelp
   filter.value = ''

@@ -99,6 +99,7 @@ tauri-shell = [
   "dep:tauri",
   "dep:tauri-build",
   "dep:tauri-plugin-dialog",
+  "dep:tauri-plugin-fs",
   "dep:tauri-plugin-deep-link"
 ]
 [dependencies]
@@ -152,6 +153,7 @@ tauri = { version = "2", optional = true, features = [ "tray-icon", "unstable" ]
 # token that expires in minutes; the type is a u128 either way.
 uuid = { version = "1", features = [ "v4" ] }
 tauri-plugin-dialog = { version = "2", optional = true }
+tauri-plugin-fs = { version = "2", optional = true }
 tauri-plugin-deep-link = { version = "2", optional = true }
 
 # ★ The three that only a desktop has.

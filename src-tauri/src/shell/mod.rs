@@ -53,6 +53,7 @@ mod official_smoke;
 mod builder;
 mod clock;
 mod discovery;
+mod integrations;
 mod package;
 mod plugins;
 mod runtime;

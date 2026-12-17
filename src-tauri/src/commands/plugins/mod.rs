@@ -30,6 +30,8 @@ use crate::state::{AppState, internal};
 
 mod audit;
 mod catalog;
+#[cfg(any(test, all(feature = "tauri-shell", target_os = "android")))]
+pub(crate) mod document;
 mod install;
 mod lifecycle;
 mod list;

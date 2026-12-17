@@ -2,17 +2,20 @@
   <AppDialog :open="visible" :width="580" :title="messages.plugins.workflow.localInstall" :closable="!installing && !choosing" :mask-closable="!installing && !choosing" :keyboard="!installing && !choosing" @cancel="close" @closed="finishClose">
     <div class="stack gap-4">
       <p class="text-base text-ink-dim m-0">
-        {{ messages.plugins.workflow.localHelp }}
+        {{ android ? messages.plugins.workflow.androidHelp : messages.plugins.workflow.localHelp }}
       </p>
       <div class="row flex-wrap gap-2">
         <button type="button" class="synra-button" :aria-busy="choosing" :disabled="(installing) || (choosing)" @click="choose(false)">
           {{ messages.plugins.choosePackage }}
         </button>
-        <button type="button" class="synra-button" :aria-busy="choosing" :disabled="(installing) || (choosing)" @click="choose(true)">
+        <button v-if="!android" type="button" class="synra-button" :aria-busy="choosing" :disabled="(installing) || (choosing)" @click="choose(true)">
           {{ messages.plugins.chooseDirectory }}
         </button>
       </div>
-      <div class="stack gap-1">
+      <p v-if="android && path.startsWith('content://')" role="status" class="text-base m-0">
+        {{ messages.plugins.workflow.packageSelected }}
+      </p>
+      <div v-else class="stack gap-1">
         <label :for="pathId" class="text-sm text-ink-dim">{{ messages.plugins.workflow.manualPath }}</label>
         <input :id="pathId" v-model="path" class="synra-input" :placeholder="messages.plugins.installPath" :disabled="installing || choosing" spellcheck="false" autocapitalize="none" @keydown="guardCompositionEscape" @keydown.enter="submit">
       </div>
@@ -32,7 +35,8 @@
 <script setup lang="ts">
 import type { InstallReport } from '@synra/protocol'
 import type { Failure } from '../../features/plugins/actions'
-import { onScopeDispose, ref, useId } from 'vue'
+import { computed, inject, onScopeDispose, ref, useId } from 'vue'
+import { hostEnvironmentKey } from '../../app/host-environment'
 import { kernel } from '../../app/kernel'
 import { useAnimatedDialog } from '../../composables/use-animated-dialog'
 import { installFrom } from '../../features/plugins/actions'
@@ -42,6 +46,8 @@ import AppDialog from '../AppDialog.vue'
 import ErrorNotice from '../ErrorNotice.vue'
 
 const emit = defineEmits<{ close: [], installed: [report: InstallReport] }>()
+const environment = inject(hostEnvironmentKey, undefined)
+const android = computed(() => environment?.value?.kind === 'mobile' && environment.value.platform === 'android')
 const path = ref('')
 const pathId = useId()
 const choosing = ref(false)

@@ -167,11 +167,23 @@ pub async fn plugins_preview(
 }
 
 #[tauri::command]
-pub fn plugins_install(
+pub async fn plugins_install(
+    _app: tauri::AppHandle,
     state: tauri::State<'_, std::sync::Arc<AppState>>,
     source: InstallSourceDto,
 ) -> Result<InstallReport, IpcError> {
-    commands::plugins::plugins_install(&state, &source)
+    let state = std::sync::Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "android")]
+        if let InstallSourceDto::Path { path } = &source
+            && path.starts_with("content://")
+        {
+            return commands::plugins::document::install(&_app, &state, path);
+        }
+        commands::plugins::plugins_install(&state, &source)
+    })
+    .await
+    .map_err(crate::state::internal)?
 }
 
 // ★ The audit trail, which had no writer until a plugin instance was given a session.
@@ -199,7 +211,7 @@ pub fn plugins_audit_clear(
     commands::plugins::plugins_audit_clear(&state, &plugin_id)
 }
 
-/// Asks each paired device what it holds, and answers what would have to be sent.
+/// Asks one paired device or the full list what it holds, and answers what would have to be sent.
 ///
 /// ★ `(async)`, because the asking is one dial per device: the body runs on the sync thread pool rather than on the
 /// thread that received the invoke, so the window keeps painting while the peers answer. Same attribute and same
@@ -208,8 +220,9 @@ pub fn plugins_audit_clear(
 pub fn plugins_sync_plan(
     state: tauri::State<'_, std::sync::Arc<AppState>>,
     plugin_id: String,
+    device_id: Option<synra_protocol::DeviceId>,
 ) -> Result<synra_ipc::dto::SyncPlanDto, IpcError> {
-    commands::sync_plan::plugins_sync_plan(&state, &plugin_id)
+    commands::sync_plan::plugins_sync_plan(&state, &plugin_id, device_id)
 }
 
 /// Sends the artifact a plan marked as needed, and reports what each device answered.

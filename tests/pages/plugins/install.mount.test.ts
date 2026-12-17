@@ -1,10 +1,46 @@
 // @vitest-environment jsdom
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
+import { hostEnvironmentKey } from '@/app/host-environment'
+import { dismissActiveDialog } from '@/stores/dialogs'
 import { finishDialogExit } from '../../components/dialog-motion.testkit'
 import { activeDialog, answer, card, click, ErrorNotice, LocalInstallDialog, messages, mocks, mountPage, PluginInstallConsent } from './workflow.testkit'
 
 describe('local installation', () => {
+  it('keeps an Android picker URI private and waits for explicit installation', async () => {
+    const path = 'content://downloads/document/id%3A12'
+    mocks.open.mockResolvedValue(path)
+    answer({
+      plugins_install: { pluginId: '@acme/reader', version: '1.0', enabled: false }
+    })
+    const dialog = mount(LocalInstallDialog, {
+      attachTo: document.body,
+      global: {
+        provide: {
+          [hostEnvironmentKey]: computed(() => ({ kind: 'mobile', platform: 'android' }))
+        }
+      }
+    })
+    try {
+      await flushPromises()
+      expect(activeDialog().text()).not.toContain(messages.plugins.chooseDirectory)
+      await click(dialog, messages.plugins.choosePackage)
+      expect(activeDialog().text()).toContain(messages.plugins.workflow.packageSelected)
+      expect(activeDialog().text()).not.toContain('content://')
+      expect(activeDialog().find('input').exists()).toBe(false)
+      expect(mocks.call).not.toHaveBeenCalled()
+      await activeDialog().get('[data-testid="install-submit"]').trigger('click')
+      await flushPromises()
+      expect(mocks.call).toHaveBeenCalledWith('plugins_install', {
+        source: { source: 'path', path }
+      })
+    }
+    finally {
+      dialog.unmount()
+    }
+  })
+
   it('keeps install and cancel actions in the mobile drawer', async () => {
     const { wrapper } = await mountPage()
     const matchMedia = window.matchMedia
@@ -64,6 +100,9 @@ describe('local installation', () => {
     await finishDialogExit(consent)
     expect(document.querySelector('.app-dialog[open]')?.textContent).toContain(messages.plugins.workflow.enableAction)
     expect(wrapper.findComponent(PluginInstallConsent).exists()).toBe(false)
+    expect(dismissActiveDialog()).toBe(true)
+    await finishDialogExit(wrapper)
+    await vi.waitFor(() => expect(document.activeElement).toBe(wrapper.get('[data-testid="install-toggle"]').element))
   })
 
   it('removes the newly installed plugin when permission is rejected', async () => {

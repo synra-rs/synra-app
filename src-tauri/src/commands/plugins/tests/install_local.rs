@@ -40,6 +40,26 @@ fn installing_a_directory_records_it_switched_off() {
         Some(&synra_observe::metrics::Value::Counter(1))
     );
 }
+#[test]
+fn a_picked_document_is_verified_without_retaining_an_expired_source_path() {
+    let (root, state) = testing::file_state();
+    let state = with_engine(state);
+    let source = package(root.path());
+    let archive = root.path().join("picked.synra");
+    synra_core::install::package_directory(&source, &archive).unwrap();
+    let install = |bytes: Vec<u8>| super::super::document::install_stream(&state, bytes.as_slice());
+    assert!(install(vec![0; 16]).is_err());
+    assert!(state.db().plugins().unwrap().is_empty());
+    let report = install(std::fs::read(archive).unwrap()).unwrap();
+    assert!(!report.enabled);
+    assert!(
+        !state
+            .paths
+            .plugin_dir(report.plugin_id.as_str())
+            .join("source.json")
+            .exists()
+    );
+}
 
 #[test]
 fn installing_a_package_file_uses_the_same_pipeline() {
