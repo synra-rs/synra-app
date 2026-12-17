@@ -78,10 +78,23 @@ pub fn spawn(
     std::thread::spawn(move || {
         #[cfg(not(mobile))]
         let mut tray_language = None;
+        // Reuse the existing maintenance wakeup. Skip a busy runtime rather than queueing
+        // behind an in-flight guest on the event delivery thread.
+        let guest_interval = Duration::from_secs(60);
+        let mut next_guests = std::time::Instant::now() + guest_interval;
         let mut next_sweep = std::time::Instant::now() + SWEEP_INTERVAL;
         loop {
             if std::time::Instant::now() >= next_sweep {
                 if let Some(state) = app.try_state::<Arc<crate::AppState>>() {
+                    if std::time::Instant::now() >= next_guests {
+                        next_guests = std::time::Instant::now() + guest_interval;
+                        if let Some(plugins) = &state.plugins
+                            && let Some(mut set) = plugins.try_lock()
+                        {
+                            let now = synra_core::reading_millis(synra_store::sqlite::now_ms());
+                            set.evict_idle_stateless(now);
+                        }
+                    }
                     state
                         .uploads
                         .sweep(crate::commands::plugin_ui::upload_time_ms(&state));
